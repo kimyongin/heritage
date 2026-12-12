@@ -54,8 +54,8 @@ export function SettingsPage({ data, run, now }: {
         }, values: data.rooms.map(room => ({ ...room, linen: Number(fields.get('linen-' + room.id)) })) }, '운영 기준을 저장했습니다.')
       }}>
         <Field label="숙소 이름"><input name="property" defaultValue={data.settings.propertyName} maxLength={40} required/></Field>
-        <div className="field-grid"><TimeField label="기본 입실 시간" name="checkIn" initial={data.settings.checkIn} required/>
-          <TimeField label="기본 퇴실 시간" name="checkOut" initial={data.settings.checkOut} required/></div>
+        <div className="field-grid"><TimeField label="표준 입실 시간" name="checkIn" initial={data.settings.checkIn} required/>
+          <TimeField label="표준 퇴실 시간" name="checkOut" initial={data.settings.checkOut} required/></div>
         <h3>호실별 필요 침구</h3>
         <div className="field-grid three">{data.rooms.map(room => <Field key={room.id} label={room.name + ' (세트)'}>
           <input name={'linen-' + room.id} type="number" defaultValue={room.linen} min={1} max={99} step={1} required/>

@@ -73,12 +73,12 @@ export interface Workspace {
   settlements: Settlement[]
   tasks: Task[]
   expenses: Expense[]
+  linenBalances?: Record<Day, number>
   checkoutCleaning?: Record<string, { checkoutDay: Day; completed: boolean }>
   arrivalGuide?: Record<string, Day>
   stayCleaningTimes?: Record<string, Record<Day, Clock>>
+  stayCleaningCompleted?: Record<string, Record<Day, boolean>>
   opening: LinenOpening | null
   settings: { propertyName: string; checkIn: Clock; checkOut: Clock }
   imports: Record<string, { importedAt: string; filename: string; count: number }>
 }
-
-export type Filter = 'reservation' | 'task' | 'linen'

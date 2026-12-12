@@ -4,7 +4,8 @@ import type { Moments, Workspace } from './types'
 
 export function reservationCleaning(data: Workspace, now: Moments) {
   const checkouts = new Map<string, boolean>()
-  const warnings = new Map<string, Moments>()
+  const warnings = new Map<string, { reservationId: string; departure: Moments }>()
+  const nextArrivals = new Map<string, Moments>()
   for (const room of data.rooms) {
     const stays = data.reservations
       .filter(r => r.roomId === room.id && r.state === 'booked')
@@ -21,6 +22,7 @@ export function reservationCleaning(data: Workspace, now: Moments) {
       const checkoutDay = dayOf(stay.departure)
       const recorded = data.checkoutCleaning?.[stay.id]
       const next = arrivals.find(candidate => candidate.id !== stay.id && candidate.arrival >= stay.departure)
+      if (next) nextArrivals.set(stay.id, next.arrival)
       const arrivalDay = next ? dayOf(next.arrival) : dayOf(now)
       const isCompleted = recorded?.checkoutDay === checkoutDay ? recorded.completed :
         completed.some(day => day >= checkoutDay && day <= arrivalDay)
@@ -30,9 +32,9 @@ export function reservationCleaning(data: Workspace, now: Moments) {
     for (const stay of arrivals) {
       const previous = stays.findLast(candidate => candidate.id !== stay.id && candidate.departure <= stay.arrival)
       if (previous && !checkouts.get(previous.id)) {
-        warnings.set(stay.id, previous.departure)
+        warnings.set(stay.id, { reservationId: previous.id, departure: previous.departure })
       }
     }
   }
-  return { checkouts, warnings }
+  return { checkouts, warnings, nextArrivals }
 }

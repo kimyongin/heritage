@@ -5,11 +5,38 @@ import { applyCommand } from './commands'
 import { reservationCleaning } from './cleaning'
 import { parseCalendar } from '../data/ical'
 import { activeExpenses, monthlyMetrics, sumExpenses } from './finance'
-import { dayLinen, forecast } from './linen'
+import { bookingTimes, dayLinen, forecast } from './linen'
+import { dayTimeline } from './timeline'
+import type { Workspace } from './types'
 
 const now = '2026-12-12T12:00'
 const stock = (data: ReturnType<typeof demoWorkspace>, day: string, clock = now) =>
   dayLinen(data, forecast(data, clock), day, clock)
+
+it('puts the day’s operations in time order with actionable deadlines and untimed work at the end', () => {
+  const data = demoWorkspace(now)
+  const day = '2026-12-12'
+  data.tasks = [{ id: 'supplies', title: '비품 채우기', date: day, memo: '수건 두 장', linen: false, status: 'open' }]
+  const rows = dayTimeline(data, day, now)
+  expect(rows.map(row => row.time)).toEqual(['11:00', '11:00', '14:00', '15:00', '16:00', undefined])
+  expect(rows.find(row => row.id === 'departure-A-124')?.instructions).toEqual(['퇴실 후 객실을 청소하고, 다음 입실 15:00 전까지 마치세요.'])
+  const arrival = rows.find(row => row.id === 'arrival-A-128')!
+  expect(arrival).toMatchObject({
+    warning: { message: '입실 전에 직전 퇴실 청소를 완료하세요.' }, instructions: ['입실 전에 체크인 안내를 보내세요.'],
+    action: { label: '안내 완료', checked: false },
+  })
+  expect(rows.at(-1)).toMatchObject({ title: '비품 채우기', instructions: ['수건 두 장'] })
+  const cleaned = applyCommand(data, arrival.warning!.command, now)
+  expect(dayTimeline(cleaned, day, now).find(row => row.id === 'arrival-A-128')?.warning).toBeUndefined()
+  expect(dayTimeline(cleaned, day, now).find(row => row.id === 'departure-A-124')?.action).toMatchObject({ label: '청소 완료', checked: true })
+  const guided = applyCommand(cleaned, arrival.action!.command(true), now)
+  expect(dayTimeline(guided, day, now).find(row => row.id === 'arrival-A-128')?.action?.checked).toBe(true)
+  expect(dayTimeline(data, '2026-12-13', now)).toEqual([])
+  const withCleaning = applyCommand(data, { type: 'setStayCleaningTime', reservationId: 'A-142', day: '2026-12-13', time: '10:30' }, now)
+  expect(dayTimeline(withCleaning, '2026-12-13', now)).toMatchObject([
+    { title: '2호실 숙박 중 청소', time: '10:30', action: { label: '청소 완료', checked: false } },
+  ])
+})
 
 describe('입실 전 청소', () => {
   it('links the checkout checkbox to the next arrival and honors an explicit uncheck', () => {
@@ -18,7 +45,9 @@ describe('입실 전 청소', () => {
       type: 'setCheckoutCleaning', reservationId: 'A-124', checkoutDay: '2026-12-12', completed,
     }, now)
     expect(reservationCleaning(original, now).checkouts.get('A-124')).toBe(false)
-    expect(reservationCleaning(original, now).warnings.has('A-128')).toBe(true)
+    expect(reservationCleaning(original, now).warnings.get('A-128')).toEqual({
+      reservationId: 'A-124', departure: '2026-12-12T11:00',
+    })
     const checked = toggle(original, true)
     expect(reservationCleaning(checked, now).checkouts.get('A-124')).toBe(true)
     expect(reservationCleaning(checked, now).warnings.has('A-128')).toBe(false)
@@ -33,7 +62,7 @@ describe('입실 전 청소', () => {
   })
 
   it('preserves legacy cleaning records until the checkout checkbox is set', () => {
-    const data = demoWorkspace(now)
+    const data = olderDemoWorkspace()
     const task = data.tasks.find(task => task.id === 'clean')!
     task.cleaning = { roomIds: ['1', '2', '3'], completedAt: '2026-12-12T00:38' }
     const legacy = reservationCleaning(data, now)
@@ -75,6 +104,24 @@ describe('숙박 중 청소 일정', () => {
     expect(() => applyCommand(data, { ...command, time: '25:00' }, now)).toThrow('10분 단위')
     expect(() => applyCommand(data, { ...command, time: '14:25' }, now)).toThrow('10분 단위')
   })
+
+  it('tracks completion only for the scheduled stay day and keeps the checkout status separate', () => {
+    const data = demoWorkspace(now)
+    const completion = { type: 'setStayCleaningCompleted' as const, reservationId: 'A-142', day: '2026-12-13', completed: true }
+    const schedule = { type: 'setStayCleaningTime' as const, reservationId: completion.reservationId, day: completion.day, time: '14:20' }
+    expect(() => applyCommand(data, completion, now)).toThrow('청소 시간을 먼저 추가')
+    const scheduled = applyCommand(data, schedule, now)
+    const done = applyCommand(scheduled, completion, now)
+    expect(done.stayCleaningCompleted).toEqual({ 'A-142': { '2026-12-13': true } })
+    expect(done.stayCleaningTimes).toEqual(scheduled.stayCleaningTimes)
+    expect(reservationCleaning(done, now)).toEqual(reservationCleaning(scheduled, now))
+    const adjusted = applyCommand(done, { ...schedule, time: '15:30' }, now)
+    expect(adjusted.stayCleaningCompleted).toEqual(done.stayCleaningCompleted)
+    expect(applyCommand(adjusted, { ...completion, completed: false }, now).stayCleaningCompleted?.['A-142']?.['2026-12-13']).toBe(false)
+    for (const day of ['2026-12-12', '2026-12-17']) {
+      expect(() => applyCommand(done, { ...completion, day }, now)).toThrow('숙박 일정이 변경되었습니다.')
+    }
+  })
 })
 
 it('uses ten-minute steps for editable times and preserves existing off-grid values', () => {
@@ -84,27 +131,77 @@ it('uses ten-minute steps for editable times and preserves existing off-grid val
   reservation.arrival = '15:25'
   expect(() => applyCommand(data, { type: 'setReservationTimes', id: reservation.id, arrival: '15:35' }, now)).toThrow('10분 단위')
   const updated = applyCommand(data, { type: 'setReservationTimes', id: reservation.id, arrival: '15:25', departure: '11:20' }, now)
-  expect(updated.reservations.find(row => row.id === reservation.id)).toMatchObject({
-    arrivalOverride: '15:25', departureOverride: '11:20',
+  expect(bookingTimes(updated, updated.reservations.find(row => row.id === reservation.id)!)).toEqual({
+    arrival: reservation.start + 'T15:25', departure: reservation.end + 'T11:20',
   })
   const settings = { type: 'saveRooms' as const, values: data.rooms, settings: { ...data.settings, checkOut: '11:30' } }
   expect(applyCommand(data, settings, now).settings.checkIn).toBe('15:05')
   expect(() => applyCommand(data, { ...settings, settings: { ...settings.settings, checkOut: '11:35' } }, now)).toThrow('10분 단위')
 })
 
-function legacyWorkspace() {
+it('updates one reservation time for its selected day and keeps the other override', () => {
   const data = demoWorkspace(now)
+  const reservation = data.reservations.find(row => row.id === 'A-128')!
+  const command = { type: 'setReservationTimes' as const, id: reservation.id }
+  reservation.arrivalOverride = '16:00'
+  reservation.departureOverride = '12:00'
+  const updated = applyCommand(data, { ...command, day: reservation.end, departure: data.settings.checkOut }, now)
+  expect(updated.reservations.find(row => row.id === reservation.id)).toMatchObject({
+    arrivalOverride: '16:00', departureOverride: undefined,
+  })
+  expect(() => applyCommand(data, { ...command, day: reservation.start, departure: '11:20' }, now)).toThrow('예약 일정이 변경되었습니다.')
+  expect(() => applyCommand(data, { ...command, day: reservation.end, arrival: '16:20' }, now)).toThrow('예약 일정이 변경되었습니다.')
+})
+
+function olderDemoWorkspace(): Workspace {
+  const { linenBalances, ...data } = demoWorkspace(now)
+  data.tasks = [
+    ...Object.entries(linenBalances ?? {}).map(([date, quantity], index) => ({
+      id: 'sample-linen-prep-' + (index + 1), title: '침구 여분 확인', linen: true, date, start: '11:00',
+      end: '18:00', memo: '', status: 'done' as const, balance: { quantity, at: date + 'T18:00' },
+    })),
+    { id: 'clean', title: '객실 청소', linen: false, date: '2026-12-12', start: '12:00', end: null, memo: '퇴실 객실 상태 확인', status: 'done' },
+    { id: 'check', title: '비품 점검', linen: false, date: '2026-12-11', start: null, end: null, memo: '', status: 'open' },
+    { id: 'visit', title: '침구 준비', linen: true, date: '2026-12-17', start: '11:30', end: '16:00', memo: '2호실 입실 침구 준비', status: 'open' },
+    { id: 'backlog', title: '겨울 침구 교체 검토', linen: false, date: null, start: null, end: null, memo: '', status: 'open' },
+  ]
+  data.expenses = [
+    { id: 'e-clean', taskId: 'clean', description: '세탁 세제', amount: 12000, paidOn: '2026-12-12' },
+    { id: 'e-parking', taskId: 'clean', description: '주차비', amount: 5000, paidOn: '2026-12-12' },
+  ]
+  return data
+}
+
+function legacyWorkspace() {
+  const data = olderDemoWorkspace()
   data.opening = { at: '2026-12-10T00:00', clean: 0, dirty: 25 }
   for (const task of data.tasks) {
     if (!task.balance) continue
+    task.title = '침구 세탁'
+    task.memo = '데모 예시 · 세탁을 마친 침구 10세트를 준비했습니다.'
     task.result = { quantity: 10, readyAt: task.balance.at, place: 'onsite' }
     delete task.balance
   }
-  data.tasks.find(task => task.id === 'visit')!.plan = { place: 'onsite', quantity: 4, readyAt: '2026-12-17T16:00' }
+  const visit = data.tasks.find(task => task.id === 'visit')!
+  visit.title = '호스트 방문'
+  visit.plan = { place: 'onsite', quantity: 4, readyAt: '2026-12-17T16:00' }
   return data
 }
 
 describe('침구 계획과 실제 기록', () => {
+  it('replaces the day balance directly and accepts zero before any prior opening', () => {
+    const data = legacyWorkspace()
+    const entered = applyCommand(data, { type: 'setLinenBalance', day: '2026-12-09', quantity: 0 }, now)
+    expect(stock(entered, '2026-12-08')).toBeNull()
+    expect(stock(entered, '2026-12-09')?.clean).toBe(0)
+    expect(stock(entered, '2026-12-10')?.clean).toBe(10)
+    const updated = applyCommand(entered, { type: 'setLinenBalance', day: '2026-12-11', quantity: 8 }, now)
+    expect(stock(updated, '2026-12-11')).toMatchObject({ confirmed: 8, clean: 8 })
+    expect(stock(updated, '2026-12-12')?.clean).toBe(8)
+    expect(updated.tasks).toEqual(data.tasks)
+    expect(() => applyCommand(data, { type: 'setLinenBalance', day: '2026-12-11', quantity: -1 }, now)).toThrow('수량')
+  })
+
   it('keeps the confirmed 20 sets through three check-ins while displaying their demand', () => {
     const clock = '2026-12-13T17:00'
     const data = demoWorkspace(clock)
@@ -137,7 +234,7 @@ describe('침구 계획과 실제 기록', () => {
   })
 
   it('excludes an unchecked task from linen totals and restores its recorded result when checked again', () => {
-    const original = demoWorkspace(now)
+    const original = olderDemoWorkspace()
     const task = original.tasks.find(t => t.id === 'sample-linen-prep-1')!
     const unchecked = applyCommand(original, { type: 'saveTask', value: { ...task, linen: false } }, now)
     expect(stock(unchecked, '2026-12-10')).toBeNull()
@@ -147,7 +244,7 @@ describe('침구 계획과 실제 기록', () => {
   })
 
   it('uses the lower count after cleaning and then the next confirmed total', () => {
-    const data = demoWorkspace(now)
+    const data = olderDemoWorkspace()
     const clock = '2026-12-18T20:00'
     const task = data.tasks.find(t => t.id === 'visit')!
     const first = applyCommand(data, { type: 'saveTask', value: {
@@ -172,36 +269,30 @@ describe('브라우저 데모 업데이트', () => {
     data: { ...data, tasks: data.tasks.map(({ linen, ...task }) => ({ ...task, kind: linen ? 'visit' : 'general' })) },
   })
 
-  it('adds traceable sample visits to the old starting count without losing saved operations', async () => {
-    const legacy = demoWorkspace(now)
-    legacy.opening = { at: '2026-12-10T00:00', clean: 20, dirty: 5 }
-    legacy.tasks = legacy.tasks.filter(task => !task.id.startsWith('sample-linen-prep-'))
-    legacy.tasks.find(task => task.id === 'visit')!.memo = '호스트가 수정한 메모'
-    let saved = snapshot(legacy, 1)
-    const storage = { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } }
-    const repo = new BrowserRepository(storage, () => { throw new Error('Saved data must be reused') })
-
-    const upgraded = await repo.read()
-    expect(upgraded.tasks.slice(2)).toEqual(legacy.tasks)
-    expect(upgraded.expenses).toEqual(legacy.expenses)
-    expect(upgraded.settlements).toEqual(legacy.settlements)
-    expect(stock(upgraded, '2026-12-10')).toMatchObject({ startingClean: 0, prepared: 10, clean: 10 })
-    expect(stock(upgraded, '2026-12-12')).toEqual(stock(legacy, '2026-12-12'))
-    expect(await repo.read()).toEqual(upgraded)
-
-    legacy.tasks.find(task => task.id === 'visit')!.date = '2026-12-10'
-    saved = snapshot(legacy, 1)
-    expect(await repo.read()).toEqual(legacy)
+  it('keeps the sample bookings and linen counts without adding any tasks or expenses', () => {
+    const data = demoWorkspace(now)
+    expect(data.reservations.length).toBeGreaterThan(0)
+    expect(data.tasks).toEqual([])
+    expect(data.expenses).toEqual([])
+    expect(data.linenBalances).toEqual({ '2026-12-10': 10, '2026-12-11': 20 })
   })
 
-  it('converts version two tasks in place, preserving their titles, plans, results and expenses', async () => {
-    const data = legacyWorkspace()
-    data.tasks.find(task => task.id === 'visit')!.title = '호스트 방문'
-    let saved = snapshot(data, 2)
-    const storage = { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } }
-    const repo = new BrowserRepository(storage, () => { throw new Error('Saved data must be reused') })
-    expect(await repo.read()).toEqual(data)
-    expect(JSON.parse(saved)).toEqual({ version: 3, data })
+  it('clears all tasks and expenses from legacy snapshots without resetting calendar data', async () => {
+    for (const version of [1, 2, 3, 4] as const) {
+      const data = legacyWorkspace()
+      data.linenBalances = { '2026-12-11': 0 }
+      data.tasks.find(task => task.id === 'visit')!.memo = '호스트가 수정한 메모'
+      data.tasks.push({ id: 'host-task', title: '호스트가 기록한 업무', date: '2026-12-12', linen: false, memo: '', status: 'done' })
+      data.expenses.push({ id: 'host-expense', taskId: 'host-task', description: '침구 구입', amount: 25000, paidOn: '2026-12-12' })
+      data.checkoutCleaning = { 'A-124': { checkoutDay: '2026-12-12', completed: true } }
+      let saved = version === 1 || version === 2 ? snapshot(data, version) : JSON.stringify({ version, data })
+      const storage = { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } }
+      const repo = new BrowserRepository(storage, () => { throw new Error('Saved data must be reused') }, () => now)
+      const upgraded = await repo.read()
+      expect(upgraded).toEqual({ ...data, tasks: [], expenses: [], linenBalances: { '2026-12-10': 10, '2026-12-11': 0 } })
+      expect(await repo.read()).toEqual(upgraded)
+      expect(JSON.parse(saved)).toEqual({ version: 5, data: upgraded })
+    }
   })
 })
 
@@ -210,6 +301,7 @@ describe('업무 지출', () => {
     const storage = new Map<string, string>()
     const local = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value) } }
     const repo = new BrowserRepository(local, () => demoWorkspace(now), () => now)
+    await repo.execute({ type: 'saveTask', value: { id: 'visit', title: '침구 준비', linen: false, date: '2026-12-12', memo: '', status: 'open' } })
     const expense = { id: 'try-again', taskId: 'visit', description: '세제', amount: 12000, paidOn: '2026-12-31' }
     await repo.execute({ type: 'saveExpense', value: expense })
     await repo.execute({ type: 'saveExpense', value: expense })
@@ -217,7 +309,7 @@ describe('업무 지출', () => {
     const reload = new BrowserRepository(local, () => { throw new Error('Saved data must be reused') }, () => now)
     const restored = await reload.read()
     expect(sumExpenses(activeExpenses(restored, 'visit'))).toBe(17000)
-    expect(monthlyMetrics(restored, '2026-12', '2026-12-12').outflow).toBe(29000)
+    expect(monthlyMetrics(restored, '2026-12', '2026-12-12').outflow).toBe(12000)
     expect(monthlyMetrics(restored, '2027-01', '2026-12-12').outflow).toBe(5000)
     const cancelled = await reload.execute({ type: 'saveTask', value: { ...restored.tasks.find(task => task.id === 'visit')!, status: 'cancelled' } })
     expect(sumExpenses(activeExpenses(cancelled, 'visit'))).toBe(17000)

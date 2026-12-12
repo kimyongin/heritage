@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowUpRight, BedDouble, CircleDollarSign, ClipboardCheck, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { dayLabel, dayOf, money, monthLabel, monthOf, moveMonth } from '../domain/dates'
@@ -69,7 +68,7 @@ export function MetricsPage({ data, now, edit }: { data: Workspace; now: string;
             <Button size="sm" variant="outline" onClick={() => edit({ kind: 'settlement', reservation: booking })}>예약 정산</Button></div>
         })}
         {late.map(task => <div className="expense-row" key={task.id}><span>{task.title} · 기한 초과</span>
-          <Button size="sm" variant="ghost" asChild><Link to={'/?date=' + task.date + '&focus=detail'}>업무 보기 <ArrowUpRight size={14}/></Link></Button></div>)}
+          <Button size="sm" variant="ghost" onClick={() => edit({ kind: 'task', task })}>업무 보기 <ArrowUpRight size={14}/></Button></div>)}
       </Card>
       <Card><h2>이번 달 지출</h2>
         {!stats.expenses.length && <p className="empty">기록한 지출이 없습니다.</p>}

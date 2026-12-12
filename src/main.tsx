@@ -50,14 +50,12 @@ function App({ repository }: { repository: HeritageRepository }) {
     setError('')
     setData(updated)
   }
-  function runInline(command: Command) {
-    void run(command).catch(error => setError(error instanceof Error ? error.message : '저장하지 못했습니다.'))
-  }
   const selectDate = (date: string) => {
     if (active.path === '/') navigate('/?date=' + date, { replace: true })
   }
 
-  return <div className="shell">
+  const isCalendar = active.path === '/'
+  return <div className={isCalendar ? 'shell shell-calendar' : 'shell'}>
     <aside className="sidebar">
       <NavLink to="/" className="brand"><span className="brand-icon"><Sprout size={23}/></span>
         <span><strong>Hyeritage</strong><small>혜리티지 운영 관리</small></span></NavLink>
@@ -67,14 +65,15 @@ function App({ repository }: { repository: HeritageRepository }) {
       </nav>
       <div className="storage-note"><Database size={16}/><span>이 브라우저에 저장</span></div>
     </aside>
-    <main className="main">
-      <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{active.label}</h1></div>
-        <span className="demo-badge">로컬 데모</span></header>
+    <main className={isCalendar ? 'main main-calendar' : 'main'}>
+      {isCalendar ? <h1 className="sr-only">달력</h1> :
+        <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{active.label}</h1></div>
+          <span className="demo-badge">로컬 데모</span></header>}
       {error && <p role="alert" className="inline-info warning">{error}</p>}
       {!data && !error && <p className="muted" role="status">운영 기록을 불러오는 중입니다.</p>}
       <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{data && (active.path === '/metrics' ? <MetricsPage data={data} now={now} edit={setEditor}/> :
         active.path === '/settings' ? <SettingsPage data={data} now={now} run={run}/> :
-        <CalendarPage data={data} now={now} edit={setEditor} run={runInline}/>)}</Suspense>
+        <CalendarPage data={data} now={now} edit={setEditor}/>)}</Suspense>
     </main>
     {data && editor && <EditorDialog key={editor.kind} editor={editor} data={data} now={now} run={run}
       selectDate={selectDate} edit={setEditor} onClose={() => setEditor(null)}/>}

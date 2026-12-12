@@ -4,15 +4,17 @@ import type { Clock, Day, Expense, Reservation, Room, Settlement, Task, Workspac
 
 export type Command =
   | { type: 'saveTask'; value: Task }
+  | { type: 'setLinenBalance'; day: Day; quantity: number }
   | { type: 'setCheckoutCleaning'; reservationId: string; checkoutDay: string; completed: boolean }
   | { type: 'setArrivalGuide'; reservationId: string; arrivalDay: string; completed: boolean }
   | { type: 'setStayCleaningTime'; reservationId: string; day: Day; time: Clock }
+  | { type: 'setStayCleaningCompleted'; reservationId: string; day: Day; completed: boolean }
   | { type: 'saveExpense'; value: Expense }
   | { type: 'removeExpense'; id: string }
   | { type: 'saveSettlement'; value: Settlement }
   | { type: 'saveRooms'; values: Room[]; settings: Workspace['settings'] }
   | { type: 'classifyReservation'; id: string; state: Reservation['state'] }
-  | { type: 'setReservationTimes'; id: string; arrival?: string; departure?: string }
+  | { type: 'setReservationTimes'; id: string; day?: Day; arrival?: Clock; departure?: Clock }
   | { type: 'importReservations'; roomId: string; filename: string; rows: Reservation[]; replaceFuture: boolean }
 
 function replace<T>(records: T[], value: T, key: (record: T) => string): T[] {
@@ -64,6 +66,12 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
       next.tasks = replace(next.tasks, task, item => item.id)
       return next
     }
+    case 'setLinenBalance': {
+      requireThat(validDay(command.day), '침구 기록 날짜를 확인하세요.')
+      requireThat(whole(command.quantity), '깨끗한 여분 수량을 확인하세요.')
+      next.linenBalances = { ...next.linenBalances, [command.day]: command.quantity }
+      return next
+    }
     case 'setCheckoutCleaning': {
       const reservation = next.reservations.find(row => row.id === command.reservationId)
       requireThat(reservation?.state === 'booked' && reservation.end === command.checkoutDay, '퇴실 일정이 변경되었습니다.')
@@ -83,11 +91,21 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
       }
       return next
     }
-    case 'setStayCleaningTime': {
+    case 'setStayCleaningTime':
+    case 'setStayCleaningCompleted': {
       const reservation = next.reservations.find(row => row.id === command.reservationId)
       requireThat(reservation?.state === 'booked' && validDay(command.day) &&
-        reservation.start < command.day && command.day < reservation.end, '청소 시간은 숙박일에만 설정할 수 있습니다.')
+        reservation.start < command.day && command.day < reservation.end, command.type === 'setStayCleaningTime'
+        ? '청소 시간은 숙박일에만 설정할 수 있습니다.' : '숙박 일정이 변경되었습니다.')
       const previous = next.stayCleaningTimes?.[reservation.id]?.[command.day]
+      if (command.type === 'setStayCleaningCompleted') {
+        requireThat(previous, '예약에 청소 시간을 먼저 추가하세요.')
+        next.stayCleaningCompleted = {
+          ...next.stayCleaningCompleted,
+          [reservation.id]: { ...next.stayCleaningCompleted?.[reservation.id], [command.day]: command.completed },
+        }
+        return next
+      }
       requireThat(validInputClock(command.time, previous), '청소 시간을 10분 단위로 선택하세요.')
       next.stayCleaningTimes = {
         ...next.stayCleaningTimes,
@@ -147,11 +165,16 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
     case 'setReservationTimes': {
       const row = next.reservations.find(r => r.id === command.id)
       requireThat(row, '예약을 찾을 수 없습니다.')
+      const { arrival, departure, day } = command
+      if (day) {
+        requireThat(row.state === 'booked' && (arrival === undefined || row.start === day) &&
+          (departure === undefined || row.end === day), '예약 일정이 변경되었습니다.')
+      }
       const previous = bookingTimes(next, row)
-      requireThat((!command.arrival || validInputClock(command.arrival, previous.arrival.slice(11))) &&
-        (!command.departure || validInputClock(command.departure, previous.departure.slice(11))), '입실·퇴실 시간을 10분 단위로 선택하세요.')
-      row.arrivalOverride = command.arrival
-      row.departureOverride = command.departure
+      requireThat((arrival === undefined || validInputClock(arrival, previous.arrival.slice(11))) &&
+        (departure === undefined || validInputClock(departure, previous.departure.slice(11))), '입실·퇴실 시간을 10분 단위로 선택하세요.')
+      if (arrival !== undefined) row.arrivalOverride = arrival === (row.arrival ?? next.settings.checkIn) ? undefined : arrival
+      if (departure !== undefined) row.departureOverride = departure === (row.departure ?? next.settings.checkOut) ? undefined : departure
       return next
     }
     case 'importReservations': {

@@ -6,6 +6,7 @@ import { cva } from 'class-variance-authority'
 import { clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 export const cn = (...values: Parameters<typeof clsx>) => twMerge(clsx(values))
 const styles = cva('button', { variants: {
@@ -20,18 +21,24 @@ export function Button({ variant, size, className, asChild, ...props }: Componen
   return <Component type="button" className={cn(styles({ variant, size }), className)} {...props} />
 }
 
-export function Dialog({ title, description, onClose, onCloseAutoFocus, children }: {
-  title: string; description?: string; onClose: () => void; onCloseAutoFocus?: (event: Event) => void; children: ReactNode
+export function Dialog({ title, description, icon: Icon, onClose, onCloseAutoFocus, children }: {
+  title: string; description?: string; icon?: LucideIcon; onClose: () => void
+  onCloseAutoFocus?: (event: Event) => void; children: ReactNode
 }) {
   const descriptionId = useId()
   return <DialogPrimitive.Root open onOpenChange={open => { if (!open) onClose() }}>
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="dialog-overlay" />
       <DialogPrimitive.Content className="dialog-content" aria-describedby={description ? descriptionId : undefined} onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogPrimitive.Title className="dialog-title">{title}</DialogPrimitive.Title>
-        {description && <DialogPrimitive.Description id={descriptionId} className="muted">{description}</DialogPrimitive.Description>}
-        <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="dialog-close" aria-label="닫기"><X size={18}/></Button></DialogPrimitive.Close>
-        {children}
+        <header className="dialog-header">
+          {Icon && <span className="dialog-header-icon"><Icon size={22} aria-hidden="true"/></span>}
+          <div className="dialog-heading">
+            <DialogPrimitive.Title className="dialog-title">{title}</DialogPrimitive.Title>
+            {description && <DialogPrimitive.Description id={descriptionId} className="dialog-description">{description}</DialogPrimitive.Description>}
+          </div>
+          <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="dialog-close" aria-label="닫기"><X size={19} aria-hidden="true"/></Button></DialogPrimitive.Close>
+        </header>
+        <div className="dialog-body">{children}</div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   </DialogPrimitive.Root>
@@ -68,7 +75,7 @@ export function TimeField({ label, name, initial = '', required = false, autoFoc
       </select>
       <select aria-label={label + ' 분'} value={minute} disabled={!hour} onChange={event => setMinute(event.target.value)}>
         {legacyMinute && <option value={initialMinute}>{initialMinute}분 (기존)</option>}
-        {minutes.map(option => <option key={option} value={option}>{option}분</option>)}
+        {minutes.map(option => <option key={option} value={option}>{option === '00' ? '분' : option + '분'}</option>)}
       </select>
     </div>
     <input type="hidden" name={name} value={hour ? hour + ':' + minute : ''}/>
