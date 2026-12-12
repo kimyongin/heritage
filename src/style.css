@@ -108,17 +108,19 @@ button:disabled { cursor: wait; opacity: .55; }
   display: grid; place-items: center; min-width: 0; padding: 0 3px;
   font-size: clamp(13px, 1.25cqw, 17px); line-height: 1.2; white-space: nowrap;
   --stay-icon-slot: 1em; --stay-gap: clamp(4px, .38cqw, 6px);
+  --stay-text-width: 6.3em;
 }
 .reservation-layout {
-  display: grid; align-items: center; justify-content: start;
-  grid-template-columns: var(--stay-icon-slot) minmax(0, max-content) var(--stay-icon-slot);
-  width: min(100%, 10em); min-width: 0; column-gap: var(--stay-gap);
+  display: grid; align-items: center;
+  grid-template-columns: var(--stay-icon-slot) minmax(0, 1fr) var(--stay-icon-slot);
+  width: min(100%, calc(var(--stay-text-width) + 2 * (var(--stay-icon-slot) + var(--stay-gap))));
+  min-width: 0; column-gap: var(--stay-gap);
 }
 .stay-side { display: flex; align-items: center; height: 1em; gap: 1px; }
 .stay-leading { justify-content: flex-end; }
 .stay-trailing { justify-content: flex-start; }
 .reservation-text, .stay-stage { display: flex; align-items: center; min-width: 0; gap: 2px; }
-.reservation-text { text-align: left; }
+.reservation-text { text-align: left; justify-content: space-between; }
 .single-day .stay-segment { font-size: clamp(15px, 1.25cqw, 17px); }
 button.stay-segment { appearance: none; border: 0; background: transparent; color: inherit; cursor: pointer; pointer-events: auto; }
 button.stay-segment:hover { background: rgb(255 255 255 / 30%); }
@@ -257,7 +259,39 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 .timeline-warning svg { flex: none; align-self: center; }
 .timeline-warning-actions > .button { margin-top: 4px; }
 .timeline-empty { padding: 12px 0; color: var(--muted); }
+.cleaning-linen-form { margin-top: 10px; padding: 10px; border: 1px solid #e2e9e0; border-radius: 10px; background: #f8faf7; }
+.cleaning-linen-form > .editor-form { margin-top: 0; }
 .expense-overview { background: var(--soft); padding: 9px; border-radius: 8px; margin: 12px 0 5px; }
+.expenses-page { display: grid; gap: 12px; }
+.expenses-summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 180px) auto; align-items: end; gap: 14px;
+  padding: 18px; background: #f2f7f0;
+}
+.expenses-summary strong { display: block; color: var(--forest); font-size: clamp(21px, 3vw, 30px); letter-spacing: -.035em; }
+.expenses-summary .button { min-height: 36px; }
+.expenses-filters { display: grid; grid-template-columns: minmax(0, 280px) minmax(115px, 150px); gap: 10px; padding-bottom: 12px; }
+.expense-ledger { margin: 0; padding: 0; list-style: none; }
+.expense-ledger > li { border-top: 1px solid var(--line); }
+.expense-ledger-row {
+  display: grid; grid-template-columns: minmax(72px, .6fr) minmax(0, 2fr) minmax(75px, .6fr) minmax(90px, .7fr);
+  align-items: center; gap: 8px; width: 100%; padding: 12px 5px; border: 0; text-align: left;
+  background: transparent; color: var(--ink);
+}
+.expense-ledger-row:hover { background: #f5f8f3; }
+.expense-ledger-row time { color: var(--muted); font-size: 13px; }
+.expense-ledger-detail, .expense-ledger-amount { min-width: 0; overflow-wrap: anywhere; }
+.expense-sample-label { margin-inline-start: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.expense-ledger-detail small, .reservation-expenses li small { display: block; }
+.expense-ledger-category { justify-self: start; padding: 2px 7px; border-radius: 6px; background: var(--soft); color: var(--muted); font-size: 12px; }
+.expense-ledger-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.expense-delete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.expense-delete > .button { color: var(--danger); }
+.reservation-expenses { margin-top: 14px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; }
+.reservation-expenses summary { cursor: pointer; color: var(--forest); font-weight: 700; }
+.reservation-expenses summary strong { float: right; }
+.reservation-expenses ul { list-style: none; padding: 0; margin: 7px 0 0; }
+.reservation-expenses li { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.reservation-expenses li + li { margin-top: 6px; }
 .confirm-row { width: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 6px; color: var(--danger); }
 .metric-period .field { grid-template-columns: auto auto; align-items: center; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
@@ -286,6 +320,7 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 }
 
 @container (max-width: 850px) {
+  .calendar:not(.single-day) .stay-segment { --stay-text-width: 4em; }
   .calendar:not(.single-day) .reservation-text { flex-direction: column; align-items: flex-start; gap: 0; }
 }
 
@@ -293,11 +328,13 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
   .calendar:not(.single-day) .week-row { --preferred-lane: 43px; --day-inset: 2px; --heading-height: 24px; }
   .calendar:not(.single-day) .day-number { font-size: 14px; }
   .calendar:not(.single-day) .linen-button { height: 19px; padding-inline: 2px; gap: 1px; font-size: 11px; }
-  .calendar:not(.single-day) .stay-segment { font-size: 11px; }
+  .calendar:not(.single-day) .stay-segment { padding-inline: 2px; font-size: 11px; }
   .calendar:not(.single-day) .reservation-layout {
     grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "text text" "before after";
   }
-  .calendar:not(.single-day) .reservation-text { grid-area: text; justify-self: center; }
+  .calendar:not(.single-day) .reservation-text {
+    grid-area: text; justify-self: center; width: min(100%, var(--stay-text-width));
+  }
   .calendar:not(.single-day) .stay-leading { grid-area: before; }
   .calendar:not(.single-day) .stay-trailing { grid-area: after; }
   .calendar:not(.single-day) .stay-side:empty { height: 0; }
@@ -312,8 +349,10 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
   .calendar:not(.single-day) .stay-bar { margin-bottom: 2px; }
 }
 
-@container (min-width: 531px) and (max-height: 410px) {
-  .calendar:not(.single-day) .stay-segment { padding-inline: 2px; --stay-gap: 2px; }
+@container (min-width: 630px) and (max-height: 410px) {
+  .calendar:not(.single-day) .stay-segment {
+    padding-inline: 1px; font-size: clamp(10px, 1.5cqw, 11px); --stay-gap: 2px; --stay-text-width: 6.3em;
+  }
   .calendar:not(.single-day) .reservation-text { flex-direction: row; align-items: center; gap: 2px; }
 }
 
@@ -322,6 +361,15 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 }
 
 @media (max-width: 520px) {
+  .expenses-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; }
+  .expenses-summary > .field { grid-row: 2; }
+  .expenses-summary > .button { grid-column: 2; grid-row: 2; }
+  .expenses-filters { grid-template-columns: minmax(0, 1fr) minmax(84px, .65fr); }
+  .expense-ledger-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+  .expense-ledger-row time { grid-column: 1; grid-row: 1; }
+  .expense-ledger-detail { grid-column: 1; grid-row: 2; }
+  .expense-ledger-category { grid-column: 2; grid-row: 1; justify-self: end; }
+  .expense-ledger-amount { grid-column: 2; grid-row: 2; }
   .dialog-content {
     --dialog-padding: 16px;
     inset: auto 0 0; transform: none; width: 100%; max-height: calc(100dvh - 12px);
@@ -330,4 +378,10 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
   .dialog-header { padding-block: 15px; }
   .dialog-body { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .dialog-close.button-icon { width: 38px; height: 38px; }
+}
+
+@media (max-width: 420px) {
+  .sidebar .brand-icon { display: none; }
+  .sidebar nav { gap: 1px; }
+  .sidebar nav a { padding-inline: 4px; }
 }

@@ -40,13 +40,15 @@ export function dayTimeline(data: Workspace, day: Day, now: Moments): TimelineEn
     }
     if (day === end) {
       const completed = checkouts.get(id) === true
+      const checkout = data.checkoutCleaning?.[id]
+      const used = checkout?.checkoutDay === day ? checkout.linenUse : undefined
       const nextArrival = nextArrivals.get(id)
       const cleaning = nextArrival && dayOf(nextArrival) === day
         ? '퇴실 후 객실을 청소하고, 다음 입실 ' + nextArrival.slice(11) + ' 전까지 마치세요.'
         : '퇴실 후 객실을 청소하세요.'
       entries.push({
         id: 'departure-' + id, time: bookingTimes(data, reservation).departure.slice(11), title: room + ' 퇴실',
-        instructions: completed ? [] : [cleaning],
+        instructions: completed ? (used ? ['침구 ' + used.quantity + '세트 사용'] : []) : [cleaning],
         action: { label: '청소 완료', checked: completed,
           command: completed => ({ type: 'setCheckoutCleaning', reservationId: id, checkoutDay: day, completed }) },
       })
@@ -55,8 +57,9 @@ export function dayTimeline(data: Workspace, day: Day, now: Moments): TimelineEn
       const time = data.stayCleaningTimes?.[id]?.[day]
       if (!time) continue
       const completed = data.stayCleaningCompleted?.[id]?.[day] === true
+      const used = data.stayCleaningLinenUse?.[id]?.[day]
       entries.push({ id: 'cleaning-' + id, time, title: room + ' 숙박 중 청소',
-        instructions: completed ? [] : ['이 시간에 객실을 청소하세요.'],
+        instructions: completed ? (used ? ['침구 ' + used.quantity + '세트 사용'] : []) : ['이 시간에 객실을 청소하세요.'],
         action: { label: '청소 완료', context: room + ' 숙박 중', checked: completed,
           command: completed => ({ type: 'setStayCleaningCompleted', reservationId: id, day, completed }) } })
     }

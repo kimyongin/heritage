@@ -1,14 +1,17 @@
 import { dayOf, validClock, validDay, validMoment } from './dates'
+import { expenseCategories } from './finance'
 import { bookingTimes, taskWindow } from './linen'
-import type { Clock, Day, Expense, Reservation, Room, Settlement, Task, Workspace } from './types'
+import type { CleaningLinenUse, Clock, Day, Expense, Reservation, Room, Settlement, Task, Workspace } from './types'
+
+type LinenUseInput = Pick<CleaningLinenUse, 'day' | 'quantity'>
 
 export type Command =
   | { type: 'saveTask'; value: Task }
   | { type: 'setLinenBalance'; day: Day; quantity: number }
-  | { type: 'setCheckoutCleaning'; reservationId: string; checkoutDay: string; completed: boolean }
+  | { type: 'setCheckoutCleaning'; reservationId: string; checkoutDay: Day; completed: boolean; linenUse?: LinenUseInput }
   | { type: 'setArrivalGuide'; reservationId: string; arrivalDay: string; completed: boolean }
   | { type: 'setStayCleaningTime'; reservationId: string; day: Day; time: Clock }
-  | { type: 'setStayCleaningCompleted'; reservationId: string; day: Day; completed: boolean }
+  | { type: 'setStayCleaningCompleted'; reservationId: string; day: Day; completed: boolean; linenUse?: LinenUseInput }
   | { type: 'saveExpense'; value: Expense }
   | { type: 'removeExpense'; id: string }
   | { type: 'saveSettlement'; value: Settlement }
@@ -31,6 +34,21 @@ function requireThat(value: unknown, message: string): asserts value {
 const whole = (n: number, maximum = 999) => Number.isSafeInteger(n) && n >= 0 && n <= maximum
 const money = (n: number) => whole(n, 1_000_000_000)
 const validInputClock = (time: Clock, previous?: Clock) => validClock(time) && (time === previous || time.endsWith('0'))
+
+function nextLinenRevision(data: Workspace) {
+  data.linenRevision = (data.linenRevision ?? 0) + 1
+  return data.linenRevision
+}
+
+function saveCleaningLinen(data: Workspace, completed: boolean, input: LinenUseInput | undefined,
+  previous: CleaningLinenUse | undefined, earliestDay: Day): CleaningLinenUse | undefined {
+  if (!completed) return undefined
+  if (!input) return previous
+  requireThat(validDay(input.day) && input.day >= earliestDay, '침구를 사용한 날짜를 확인하세요.')
+  requireThat(whole(input.quantity), '사용한 침구 수량을 0 이상의 정수로 입력하세요.')
+  if (input.day === previous?.day && input.quantity === previous.quantity) return previous
+  return { ...input, revision: nextLinenRevision(data) }
+}
 
 export function applyCommand(data: Workspace, command: Command, now: string): Workspace {
   const next = structuredClone(data)
@@ -70,14 +88,18 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
       requireThat(validDay(command.day), '침구 기록 날짜를 확인하세요.')
       requireThat(whole(command.quantity), '깨끗한 여분 수량을 확인하세요.')
       next.linenBalances = { ...next.linenBalances, [command.day]: command.quantity }
+      next.linenBalanceRevisions = { ...next.linenBalanceRevisions, [command.day]: nextLinenRevision(next) }
       return next
     }
     case 'setCheckoutCleaning': {
       const reservation = next.reservations.find(row => row.id === command.reservationId)
       requireThat(reservation?.state === 'booked' && reservation.end === command.checkoutDay, '퇴실 일정이 변경되었습니다.')
+      const previous = next.checkoutCleaning?.[reservation.id]
+      const linenUse = saveCleaningLinen(next, command.completed, command.linenUse,
+        previous?.checkoutDay === command.checkoutDay ? previous.linenUse : undefined, command.checkoutDay)
       next.checkoutCleaning = {
         ...next.checkoutCleaning,
-        [reservation.id]: { checkoutDay: command.checkoutDay, completed: command.completed },
+        [reservation.id]: { checkoutDay: command.checkoutDay, completed: command.completed, ...(linenUse && { linenUse }) },
       }
       return next
     }
@@ -100,6 +122,14 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
       const previous = next.stayCleaningTimes?.[reservation.id]?.[command.day]
       if (command.type === 'setStayCleaningCompleted') {
         requireThat(previous, '예약에 청소 시간을 먼저 추가하세요.')
+        requireThat(!command.linenUse || command.linenUse.day === command.day, '숙박 중 청소와 침구 사용 날짜를 확인하세요.')
+        const linenByDay = { ...next.stayCleaningLinenUse?.[reservation.id] }
+        const linenUse = saveCleaningLinen(next, command.completed, command.linenUse, linenByDay[command.day], command.day)
+        if (linenUse) linenByDay[command.day] = linenUse
+        else delete linenByDay[command.day]
+        if (linenUse || next.stayCleaningLinenUse?.[reservation.id]) {
+          next.stayCleaningLinenUse = { ...next.stayCleaningLinenUse, [reservation.id]: linenByDay }
+        }
         next.stayCleaningCompleted = {
           ...next.stayCleaningCompleted,
           [reservation.id]: { ...next.stayCleaningCompleted?.[reservation.id], [command.day]: command.completed },
@@ -116,11 +146,17 @@ export function applyCommand(data: Workspace, command: Command, now: string): Wo
     case 'saveExpense': {
       const expense = command.value
       const previous = next.expenses.find(item => item.id === expense.id)
-      requireThat(next.tasks.some(task => task.id === expense.taskId), '지출을 연결할 업무가 없습니다.')
+      requireThat(!previous?.removed, '이미 삭제된 지출입니다.')
       requireThat(!previous || previous.taskId === expense.taskId, '지출의 업무를 바꿀 수 없습니다.')
+      requireThat(!expense.taskId || previous?.taskId === expense.taskId || next.tasks.some(task => task.id === expense.taskId),
+        '지출을 연결할 업무가 없습니다.')
+      requireThat(!expense.roomId || !expense.reservationId, '호실과 예약 중 하나를 선택하세요.')
+      requireThat(!expense.roomId || next.rooms.some(room => room.id === expense.roomId), '연결할 호실을 찾을 수 없습니다.')
+      requireThat(!expense.reservationId || next.reservations.some(row => row.id === expense.reservationId), '연결할 예약을 찾을 수 없습니다.')
+      requireThat(!expense.category || Object.hasOwn(expenseCategories, expense.category), '지출 분류를 확인하세요.')
       requireThat(expense.description.trim() && money(expense.amount) && expense.amount > 0 && validDay(expense.paidOn),
         '지출 내역, 0원보다 큰 금액, 실제 지출일을 입력하세요.')
-      next.expenses = replace(next.expenses, structuredClone(expense), item => item.id)
+      next.expenses = replace(next.expenses, { ...expense, ...(previous?.sample && { sample: true }) }, item => item.id)
       return next
     }
     case 'removeExpense': {

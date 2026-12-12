@@ -5,6 +5,6 @@ export type Editor =
   | { kind: 'linenBalance'; day: Day }
   | { kind: 'dayTimeline'; day: Day }
   | { kind: 'reservationActions'; reservationId: string; day: Day }
-  | { kind: 'expense'; task: Task; expense?: Expense }
+  | { kind: 'expense'; task?: Task; expense?: Expense; onSaved?: (paidOn: Day) => void }
   | { kind: 'expenses'; task: Task }
   | { kind: 'settlement'; reservation: Reservation }

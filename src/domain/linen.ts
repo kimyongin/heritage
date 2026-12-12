@@ -1,5 +1,5 @@
 import { addDays, at, dayOf } from './dates'
-import type { Day, Moments, Reservation, Task, Workspace } from './types'
+import type { CleaningLinenUse, Day, Moments, Reservation, Task, Workspace } from './types'
 
 export function bookingTimes(data: Workspace, reservation: Reservation) {
   return {
@@ -22,9 +22,10 @@ type Movement =
   | { when: Moments; kind: 'checkout'; quantity: number }
   | { when: Moments; kind: 'pick'; quantity: number }
   | { when: Moments; kind: 'ready'; quantity: number; onsite: boolean }
+  | { when: Moments; kind: 'cleaningUse'; quantity: number }
   | { when: Moments; kind: 'balance' | 'dayBalance'; quantity: number }
   | { when: Moments; kind: 'opening'; clean: number; dirty: number }
-const priority = { opening: 0, checkout: 1, ready: 2, pick: 3, balance: 4, dayBalance: 5 }
+const priority = { opening: 0, checkout: 1, ready: 2, pick: 3, balance: 4, dayBalance: 5, cleaningUse: 6 }
 
 type Stock = { clean: number; dirty: number | null }
 
@@ -39,6 +40,19 @@ export function forecast(data: Workspace, now: Moments): Projection {
   const moves: Movement[] = balances.map(balance => ({ when: balance.at, kind: 'balance', quantity: balance.quantity }))
   for (const [day, quantity] of Object.entries(data.linenBalances ?? {})) {
     moves.push({ when: at(day, '23:59'), kind: 'dayBalance', quantity })
+  }
+  const addCleaningUse = ({ day, quantity, revision }: CleaningLinenUse) => {
+    if (quantity > 0 && revision > (data.linenBalanceRevisions?.[day] ?? 0)) {
+      moves.push({ when: at(day, '23:59'), kind: 'cleaningUse', quantity })
+    }
+  }
+  for (const cleaning of Object.values(data.checkoutCleaning ?? {})) {
+    if (cleaning.completed && cleaning.linenUse) addCleaningUse(cleaning.linenUse)
+  }
+  for (const [reservationId, uses] of Object.entries(data.stayCleaningLinenUse ?? {})) {
+    for (const [day, use] of Object.entries(uses)) {
+      if (data.stayCleaningCompleted?.[reservationId]?.[day]) addCleaningUse(use)
+    }
   }
   const firstBalance = moves.map(move => move.when).sort()[0]
   const legacyOpening = data.opening
@@ -79,6 +93,7 @@ export function forecast(data: Workspace, now: Moments): Projection {
       clean = move.quantity
       dirty = null
     }
+    if (move.kind === 'cleaningUse') clean -= move.quantity
     if (move.kind === 'pick') {
       if (dirty !== null) dirty = Math.max(0, dirty - move.quantity)
     }

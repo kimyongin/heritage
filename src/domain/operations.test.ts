@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { demoWorkspace } from '../data/demo'
+import { demoWorkspace, emptyWorkspace } from '../data/demo'
 import { BrowserRepository } from '../data/local'
 import { applyCommand } from './commands'
 import { reservationCleaning } from './cleaning'
 import { parseCalendar } from '../data/ical'
-import { activeExpenses, monthlyMetrics, sumExpenses } from './finance'
+import { activeExpenses, monthlyExpenses, monthlyMetrics, sumExpenses } from './finance'
 import { bookingTimes, dayLinen, forecast } from './linen'
 import { dayTimeline } from './timeline'
 import type { Workspace } from './types'
@@ -189,6 +189,41 @@ function legacyWorkspace() {
 }
 
 describe('침구 계획과 실제 기록', () => {
+  it('deducts recorded cleaning use once and keeps later direct counts authoritative', () => {
+    const data = demoWorkspace(now)
+    const day = '2026-12-12'
+    const checkout = { type: 'setCheckoutCleaning' as const, reservationId: 'A-124', checkoutDay: day,
+      completed: true, linenUse: { day, quantity: 5 } }
+    const withUse = applyCommand(data, checkout, now)
+    expect(stock(withUse, day)?.clean).toBe(15)
+    expect(stock(withUse, '2026-12-13')?.clean).toBe(15)
+    expect(applyCommand(withUse, checkout, now)).toEqual(withUse)
+    expect(stock(applyCommand(withUse, { ...checkout, completed: false }, now), day)?.clean).toBe(20)
+
+    const counted = applyCommand(withUse, { type: 'setLinenBalance', day, quantity: 12 }, now)
+    expect(stock(applyCommand(counted, checkout, now), day)?.clean).toBe(12)
+    const another = applyCommand(counted, { ...checkout, reservationId: 'A-140', linenUse: { day, quantity: 4 } }, now)
+    expect(stock(another, day)?.clean).toBe(8)
+    expect(stock(applyCommand(another, { ...checkout, completed: false }, now), day)?.clean).toBe(8)
+  })
+
+  it('deducts stay cleaning and late checkout cleaning on their usage dates and accepts zero', () => {
+    const data = demoWorkspace(now)
+    const day = '2026-12-13'
+    const lateCheckout = { type: 'setCheckoutCleaning' as const, reservationId: 'A-124', checkoutDay: '2026-12-12',
+      completed: true, linenUse: { day, quantity: 3 } }
+    const late = applyCommand(data, lateCheckout, now)
+    expect(stock(late, '2026-12-12')?.clean).toBe(20)
+    expect(stock(late, day)?.clean).toBe(17)
+    const schedule = applyCommand(late, { type: 'setStayCleaningTime', reservationId: 'A-142', day, time: '14:00' }, now)
+    const complete = { type: 'setStayCleaningCompleted' as const, reservationId: 'A-142', day, completed: true }
+    expect(stock(applyCommand(schedule, { ...complete, linenUse: { day, quantity: 0 } }, now), day)?.clean).toBe(17)
+    const used = applyCommand(schedule, { ...complete, linenUse: { day, quantity: 18 } }, now)
+    expect(stock(used, day)?.clean).toBe(-1)
+    expect(stock(applyCommand(used, { ...complete, completed: false }, now), day)?.clean).toBe(17)
+    expect(() => applyCommand(schedule, { ...complete, linenUse: { day, quantity: -1 } }, now)).toThrow('0 이상의 정수')
+  })
+
   it('replaces the day balance directly and accepts zero before any prior opening', () => {
     const data = legacyWorkspace()
     const entered = applyCommand(data, { type: 'setLinenBalance', day: '2026-12-09', quantity: 0 }, now)
@@ -269,11 +304,14 @@ describe('브라우저 데모 업데이트', () => {
     data: { ...data, tasks: data.tasks.map(({ linen, ...task }) => ({ ...task, kind: linen ? 'visit' : 'general' })) },
   })
 
-  it('keeps the sample bookings and linen counts without adding any tasks or expenses', () => {
+  it('shows labeled sample expenses this month without adding tasks or changing the empty demo', () => {
     const data = demoWorkspace(now)
     expect(data.reservations.length).toBeGreaterThan(0)
     expect(data.tasks).toEqual([])
-    expect(data.expenses).toEqual([])
+    expect(data.expenses).toHaveLength(4)
+    expect(data.expenses.every(expense => expense.sample && expense.paidOn.startsWith('2026-12'))).toBe(true)
+    expect(demoWorkspace('2027-01-01T08:00').expenses.every(expense => expense.paidOn === '2027-01-01')).toBe(true)
+    expect(emptyWorkspace(now).expenses).toEqual([])
     expect(data.linenBalances).toEqual({ '2026-12-10': 10, '2026-12-11': 20 })
   })
 
@@ -291,8 +329,28 @@ describe('브라우저 데모 업데이트', () => {
       const upgraded = await repo.read()
       expect(upgraded).toEqual({ ...data, tasks: [], expenses: [], linenBalances: { '2026-12-10': 10, '2026-12-11': 0 } })
       expect(await repo.read()).toEqual(upgraded)
-      expect(JSON.parse(saved)).toEqual({ version: 5, data: upgraded })
+      expect(JSON.parse(saved)).toEqual({ version: 6, data: upgraded })
     }
+  })
+
+  it('adds samples just once to existing demos without expenses and keeps user expenses intact', async () => {
+    const data = { ...demoWorkspace(now), expenses: [] }
+    let saved = JSON.stringify({ version: 5, data })
+    const storage = { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value } }
+    const repo = new BrowserRepository(storage, () => { throw new Error('Saved data must be reused') }, () => now)
+    const upgraded = await repo.read()
+    expect(upgraded.expenses).toEqual(demoWorkspace(now).expenses)
+    await repo.execute({ type: 'removeExpense', id: upgraded.expenses[0].id })
+    expect(activeExpenses(await repo.read())).toHaveLength(3)
+
+    const own = { id: 'host-expense', description: '실제 지출', paidOn: '2026-12-12', amount: 5000 }
+    saved = JSON.stringify({ version: 5, data: { ...data, expenses: [own] } })
+    expect((await repo.read()).expenses).toEqual([own])
+    saved = JSON.stringify({ version: 5, data: emptyWorkspace(now) })
+    expect((await repo.read()).expenses).toEqual([])
+    const imported = { ...data.reservations[0], id: 'ical-reservation', origin: 'ical' }
+    saved = JSON.stringify({ version: 5, data: { ...data, reservations: [...data.reservations, imported] } })
+    expect((await repo.read()).expenses).toEqual([])
   })
 })
 
@@ -300,7 +358,7 @@ describe('업무 지출', () => {
   it('stores multiple expenses, retries by ID, and groups by actual payment date', async () => {
     const storage = new Map<string, string>()
     const local = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value) } }
-    const repo = new BrowserRepository(local, () => demoWorkspace(now), () => now)
+    const repo = new BrowserRepository(local, () => emptyWorkspace(now), () => now)
     await repo.execute({ type: 'saveTask', value: { id: 'visit', title: '침구 준비', linen: false, date: '2026-12-12', memo: '', status: 'open' } })
     const expense = { id: 'try-again', taskId: 'visit', description: '세제', amount: 12000, paidOn: '2026-12-31' }
     await repo.execute({ type: 'saveExpense', value: expense })
@@ -333,4 +391,21 @@ describe('iCal 가져오기', () => {
     expect(imported[0]).toMatchObject({ state: 'booked', end: '2026-12-27', arrivalOverride: '14:00' })
     expect(data.settlements.find(s => s.reservationId === booking.id)?.revenue).toBe(60000)
   })
+})
+
+it('shares standalone and linked expenses between payment-month totals without reviving deleted rows', () => {
+  const data = { ...demoWorkspace(now), expenses: [] }
+  const shared = { id: 'detergent', description: '공용 세제', paidOn: '2026-12-31', amount: 10000, category: 'supplies' as const }
+  const cleaning = { id: 'cleaning', description: '외주 청소', paidOn: '2027-01-02', amount: 35000, reservationId: 'A-124' }
+  const withShared = applyCommand(data, { type: 'saveExpense', value: shared }, now)
+  const withBoth = applyCommand(withShared, { type: 'saveExpense', value: cleaning }, now)
+  expect(monthlyExpenses(withBoth, '2026-12')).toEqual([shared])
+  expect(monthlyMetrics(withBoth, '2027-01', '2027-01-02').outflow).toBe(35000)
+  const edited = { ...cleaning, amount: 42000, paidOn: '2026-12-30' }
+  const adjusted = applyCommand(withBoth, { type: 'saveExpense', value: edited }, now)
+  expect(monthlyMetrics(adjusted, '2026-12', '2026-12-31').outflow).toBe(52000)
+  expect(monthlyMetrics(adjusted, '2027-01', '2027-01-02').outflow).toBe(0)
+  const removed = applyCommand(adjusted, { type: 'removeExpense', id: cleaning.id }, now)
+  expect(monthlyExpenses(removed, '2026-12')).toEqual([shared])
+  expect(() => applyCommand(removed, { type: 'saveExpense', value: edited }, now)).toThrow('삭제된 지출')
 })

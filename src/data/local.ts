@@ -1,14 +1,15 @@
 import { applyCommand } from '../domain/commands'
 import { addDays, at, seoulMoment } from '../domain/dates'
 import type { Task, Workspace } from '../domain/types'
+import { addSampleExpenses } from './demo'
 import type { Command, HeritageRepository } from './repository'
 
 const STORAGE_KEY = 'heritage.workspace.v1'
 type LegacyWorkspace = Omit<Workspace, 'tasks'> & {
   tasks: (Omit<Task, 'linen'> & { kind: 'general' | 'visit' })[]
 }
-const SNAPSHOT_VERSION = 5
-type Snapshot = { version: 1 | 2; data: LegacyWorkspace } | { version: 3 | 4 | 5; data: Workspace }
+const SNAPSHOT_VERSION = 6
+type Snapshot = { version: 1 | 2; data: LegacyWorkspace } | { version: 3 | 4 | 5 | 6; data: Workspace }
 
 function resetLegacyTasks(data: Workspace | LegacyWorkspace): Workspace {
   const sampleStay = data.reservations.find(row => row.id === 'A-124' && row.origin === 'demo')
@@ -40,12 +41,12 @@ export class BrowserRepository implements HeritageRepository {
     const saved = this.storage.getItem(this.key)
     if (saved) {
       const snapshot = JSON.parse(saved) as Snapshot
-      if (![1, 2, 3, 4, SNAPSHOT_VERSION].includes(snapshot.version) || !snapshot.data) {
+      if (![1, 2, 3, 4, 5, SNAPSHOT_VERSION].includes(snapshot.version) || !snapshot.data) {
         throw new Error('지원하지 않는 브라우저 저장 형식입니다.')
       }
       if (snapshot.version === SNAPSHOT_VERSION) return snapshot.data
 
-      const data = resetLegacyTasks(snapshot.data)
+      const data = snapshot.version === 5 ? addSampleExpenses(snapshot.data, this.clock()) : resetLegacyTasks(snapshot.data)
       this.persist(data)
       return data
     }

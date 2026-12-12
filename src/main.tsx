@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, CalendarDays, Database, Settings, Sprout } from 'lucide-react'
+import { BarChart3, CalendarDays, Database, ReceiptText, Settings, Sprout } from 'lucide-react'
 import { BrowserRepository } from './data/local'
 import { demoWorkspace, emptyWorkspace } from './data/demo'
 import type { HeritageRepository, Command } from './data/repository'
@@ -14,9 +14,11 @@ import './style.css'
 
 const SettingsPage = lazy(() => import('./ui/settings').then(module => ({ default: module.SettingsPage })))
 const MetricsPage = lazy(() => import('./ui/metrics').then(module => ({ default: module.MetricsPage })))
+const ExpensesPage = lazy(() => import('./ui/expenses').then(module => ({ default: module.ExpensesPage })))
 
 const menu = [
   { path: '/', label: '달력', icon: CalendarDays },
+  { path: '/expenses', label: '지출', icon: ReceiptText },
   { path: '/metrics', label: '지표', icon: BarChart3 },
   { path: '/settings', label: '설정', icon: Settings },
 ]
@@ -72,6 +74,7 @@ function App({ repository }: { repository: HeritageRepository }) {
       {error && <p role="alert" className="inline-info warning">{error}</p>}
       {!data && !error && <p className="muted" role="status">운영 기록을 불러오는 중입니다.</p>}
       <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{data && (active.path === '/metrics' ? <MetricsPage data={data} now={now} edit={setEditor}/> :
+        active.path === '/expenses' ? <ExpensesPage data={data} now={now} edit={setEditor}/> :
         active.path === '/settings' ? <SettingsPage data={data} now={now} run={run}/> :
         <CalendarPage data={data} now={now} edit={setEditor}/>)}</Suspense>
     </main>

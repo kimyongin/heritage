@@ -52,12 +52,19 @@ export interface Task {
   result?: { quantity: number; readyAt: Moments; place: 'onsite' | 'home' }
 }
 
+export type ExpenseCategory = 'cleaning' | 'supplies' | 'maintenance' | 'utilities' | 'other'
+
 export interface Expense {
   id: string
-  taskId: string
+  taskId?: string
+  roomId?: string
+  reservationId?: string
   description: string
   amount: number
   paidOn: Day
+  category?: ExpenseCategory
+  memo?: string
+  sample?: boolean
   removed?: boolean
 }
 
@@ -67,6 +74,12 @@ export interface LinenOpening {
   dirty: number
 }
 
+export interface CleaningLinenUse {
+  day: Day
+  quantity: number
+  revision: number
+}
+
 export interface Workspace {
   rooms: Room[]
   reservations: Reservation[]
@@ -74,10 +87,14 @@ export interface Workspace {
   tasks: Task[]
   expenses: Expense[]
   linenBalances?: Record<Day, number>
-  checkoutCleaning?: Record<string, { checkoutDay: Day; completed: boolean }>
+  // A direct count supersedes any usage for that day recorded before it.
+  linenBalanceRevisions?: Record<Day, number>
+  linenRevision?: number
+  checkoutCleaning?: Record<string, { checkoutDay: Day; completed: boolean; linenUse?: CleaningLinenUse }>
   arrivalGuide?: Record<string, Day>
   stayCleaningTimes?: Record<string, Record<Day, Clock>>
   stayCleaningCompleted?: Record<string, Record<Day, boolean>>
+  stayCleaningLinenUse?: Record<string, Record<Day, CleaningLinenUse>>
   opening: LinenOpening | null
   settings: { propertyName: string; checkIn: Clock; checkOut: Clock }
   imports: Record<string, { importedAt: string; filename: string; count: number }>

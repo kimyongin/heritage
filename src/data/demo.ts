@@ -1,5 +1,24 @@
-import { addDays, dayOf } from '../domain/dates'
-import type { Workspace } from '../domain/types'
+import { addDays, dayOf, monthOf } from '../domain/dates'
+import type { Day, Expense, Workspace } from '../domain/types'
+
+function demoExpenses(today: Day, reservationId: string, roomId?: string): Expense[] {
+  const day = (offset: number) => {
+    const date = addDays(today, offset)
+    return monthOf(date) === monthOf(today) ? date : monthOf(today) + '-01'
+  }
+  return [
+    { id: 'demo-expense-cleaning', description: '외주 객실 청소', amount: 35000, paidOn: day(0), category: 'cleaning', reservationId, sample: true },
+    { id: 'demo-expense-supplies', description: '세탁 세제 및 수건', amount: 18000, paidOn: day(-2), category: 'supplies', sample: true },
+    { id: 'demo-expense-maintenance', description: '샤워기 헤드 교체', amount: 22000, paidOn: day(-4), category: 'maintenance', roomId, sample: true },
+    { id: 'demo-expense-utilities', description: '인터넷 요금', amount: 16000, paidOn: day(-6), category: 'utilities', sample: true },
+  ]
+}
+
+export function addSampleExpenses(data: Workspace, now: string): Workspace {
+  const demoStay = data.reservations.find(row => row.id === 'A-124' && row.origin === 'demo' && row.state === 'booked')
+  if (data.expenses.length || !demoStay || data.reservations.some(row => row.origin !== 'demo')) return data
+  return { ...data, expenses: demoExpenses(dayOf(now), demoStay.id, data.rooms.find(row => row.id === '2')?.id) }
+}
 
 export function demoWorkspace(now: string): Workspace {
   const today = dayOf(now)
@@ -26,7 +45,7 @@ export function demoWorkspace(now: string): Workspace {
       { reservationId: 'A-128', revenue: 300000, fee: 40000, refund: 0, expected: { date: day(3), amount: 260000 }, received: null },
     ],
     tasks: [],
-    expenses: [],
+    expenses: demoExpenses(today, 'A-124', '2'),
     linenBalances: { [day(-2)]: 10, [day(-1)]: 20 },
     opening: null,
     imports: {},

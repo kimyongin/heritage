@@ -1,11 +1,20 @@
 import { addDays, daysBetween, monthOf, moveMonth } from './dates'
-import type { Expense, Workspace } from './types'
+import type { Expense, ExpenseCategory, Workspace } from './types'
+
+export const expenseCategories = {
+  cleaning: '청소·세탁', supplies: '침구·비품', maintenance: '시설관리', utilities: '공과금', other: '기타',
+} satisfies Record<ExpenseCategory, string>
 
 export function activeExpenses(data: Workspace, taskId?: string): Expense[] {
   return data.expenses.filter(row => !row.removed && (taskId === undefined || taskId === row.taskId))
 }
 
 export const sumExpenses = (items: Expense[]) => items.reduce((sum, row) => sum + row.amount, 0)
+
+export function monthlyExpenses(data: Workspace, month: string) {
+  return activeExpenses(data).filter(row => monthOf(row.paidOn) === month)
+    .sort((a, b) => b.paidOn.localeCompare(a.paidOn))
+}
 
 export function monthlyMetrics(data: Workspace, month: string, today: string) {
   const first = month + '-01'
@@ -36,7 +45,7 @@ export function monthlyMetrics(data: Workspace, month: string, today: string) {
     priced += length
   }
 
-  const expenses = activeExpenses(data).filter(row => monthOf(row.paidOn) === month)
+  const expenses = monthlyExpenses(data, month)
   const outflow = sumExpenses(expenses)
   const payments = data.settlements.reduce((totals, row) => {
     if (row.received && monthOf(row.received.date) === month) totals.inflow += row.received.amount
