@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
+import { roomAtPoint, SimpleGuestMap, simpleMapCopy } from './simple-guest-map'
 import { resolveGuideText } from '../domain/guest-guide'
 import { CustomGuideDialog, guideIcons } from './guest-guide-dialog'
 import { BuiltInGuideDialog, localizeAppliance } from './built-in-guide'
@@ -18,7 +20,7 @@ function resolveGuestLanguage(value: string | null): GuestLanguage | undefined {
   if (primary === 'ko' || primary === 'ja' || primary === 'en') return primary
 }
 
-export function PropertyManualPage() {
+export function PropertyManualPage({ simple = false }: { simple?: boolean }) {
   const [params, setParams] = useSearchParams()
   const { image, guides } = useGuideMap()
   const [savedLanguage, setSavedLanguage] = useState(() => resolveGuestLanguage(window.localStorage.getItem(languageStorageKey)))
@@ -27,6 +29,7 @@ export function PropertyManualPage() {
   const language = resolveGuestLanguage(params.get('lang')) ?? savedLanguage
     ?? navigator.languages.map(resolveGuestLanguage).find(Boolean) ?? 'ko'
   const ui = guestUi[language]
+  const simpleUi = simpleMapCopy(language)
   const roomName = (name: ManualRoom) => language === 'ko' ? name : translatedRooms[language][name]
   const localizedAppliances = appliances.map(item => {
     const override = guides.find((guide): guide is BuiltInGuestGuide => guide.kind === 'built-in' && guide.id === item.id)
@@ -40,6 +43,11 @@ export function PropertyManualPage() {
     return presentation ? [{ guide, presentation }] : []
   })
   const customSelected = customGuides.find(({ guide }) => guide.id === selectedId)
+
+  function openGuide(event: MouseEvent<HTMLButtonElement>, id: string) {
+    trigger.current = event.currentTarget
+    setSelectedId(id)
+  }
 
   function restoreFocus(event: Event) {
     if (trigger.current?.isConnected) {
@@ -62,9 +70,9 @@ export function PropertyManualPage() {
   return <section className="property-manual" lang={language} aria-labelledby="floor-plan-title">
     <div className="property-manual-heading">
       <div>
-        <h2 id="floor-plan-title">{ui.title}</h2>
-        <p className="muted">{ui.intro}</p>
-        <p className="floor-plan-hint muted">{ui.scroll}</p>
+        <h2 id="floor-plan-title">{simple ? simpleUi.plan : ui.title}</h2>
+        <p className="muted">{simple ? simpleUi.intro : ui.intro}</p>
+        {!simple && <p className="floor-plan-hint muted">{ui.scroll}</p>}
       </div>
       <label className="guest-language">
         <span>{ui.language}</span>
@@ -73,28 +81,31 @@ export function PropertyManualPage() {
         </select>
       </label>
     </div>
-    <GuideMap image={image} label={ui.floor} roomName={roomName}>
+    {simple ? <SimpleGuestMap language={language} roomName={roomName} onOpen={openGuide} guides={[
+      ...localizedAppliances.map(item => ({
+        id: item.id, name: item.name, icon: item.icon, language,
+        area: item.moved && item.override ? roomAtPoint(item.override.point) : item.room,
+      })),
+      ...customGuides.map(({ guide, presentation }) => ({
+        id: guide.id, name: presentation.text.name, icon: guideIcons[guide.kind], language: presentation.language,
+        area: roomAtPoint(guide.point),
+      })),
+    ]}/> : <GuideMap image={image} label={ui.floor} roomName={roomName}>
       {localizedAppliances.map(item => <button key={item.id} className="floor-plan-item" type="button"
         style={item.moved && item.override ? planButtonPosition(item.override.point) : planPosition(item.point)}
         aria-label={ui.guideButton(item.name.toLowerCase().includes(item.mapLabel.toLowerCase()) ? item.name : item.mapLabel)}
-        aria-haspopup="dialog" onClick={event => {
-          trigger.current = event.currentTarget
-          setSelectedId(item.id)
-        }}>
+        aria-haspopup="dialog" onClick={event => openGuide(event, item.id)}>
         <item.icon aria-hidden="true"/><span>{item.mapLabel}</span>
       </button>)}
       {customGuides.map(({ guide, presentation }) => {
         const Icon = guideIcons[guide.kind]
         return <button key={guide.id} type="button" className="floor-plan-item" lang={presentation.language}
           style={planButtonPosition(guide.point)} aria-label={guestUi[presentation.language].guideButton(presentation.text.name)}
-          aria-haspopup="dialog" onClick={event => {
-            trigger.current = event.currentTarget
-            setSelectedId(guide.id)
-          }}>
+          aria-haspopup="dialog" onClick={event => openGuide(event, guide.id)}>
           <Icon aria-hidden="true"/><span>{presentation.text.name}</span>
         </button>
       })}
-    </GuideMap>
+    </GuideMap>}
     {selected && <BuiltInGuideDialog id={selected.id} guide={selected.override} language={language}
       onClose={() => setSelectedId(undefined)} onCloseAutoFocus={restoreFocus}/>}
     {customSelected && <CustomGuideDialog guide={customSelected.guide} language={language}
