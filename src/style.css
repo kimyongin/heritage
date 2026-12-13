@@ -458,27 +458,12 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 .property-manual { display: grid; gap: 10px; max-width: 1020px; }
 .property-manual h2 { font-size: 21px; margin-bottom: 3px; }
 .floor-plan-hint { display: none; margin-top: 3px; }
-.floor-plan-scroll { overflow-x: auto; border-radius: 17px; }
-.floor-plan { position: relative; isolation: isolate; min-width: 760px; aspect-ratio: 1.5; overflow: hidden; border: 4px solid #ae8d72; border-radius: 17px; color: #644833; background: repeating-linear-gradient(0deg, #fff8ec 0 24px, #f9eddb 25px); }
-.floor-plan-space, .floor-plan-furniture, .floor-plan-item, .floor-plan-dining, .floor-plan-entry { position: absolute; }
-.floor-plan-space { border: 2px solid #bf9e80; border-radius: 5px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / 42%); }
-.floor-plan-space span, .floor-plan-dining, .floor-plan-entry { z-index: 1; padding: 2px 6px; color: #593f2e; background: #fff7e8; border-radius: 7px; font-size: 13px; font-weight: 700; }
-.floor-plan-space span { position: absolute; left: 7px; bottom: 5px; }
-.floor-plan-bathroom span { bottom: auto; top: 6px; font-size: 12px; }
-.floor-plan-kitchen { background: #f7e8c9; }
-.floor-plan-bedroom { background: #f6e3d8; }
-.floor-plan-living { background: #f6e9d7; }
-.floor-plan-bathroom { background: #e6eee0; }
-.floor-plan-dining { top: 27%; left: 46%; }
-.floor-plan-entry { bottom: 2%; left: 56%; }
-.floor-plan-furniture { border: 1px solid #bb9c82; border-radius: 5px; background: #dfb992; }
-.floor-plan-bed { background: linear-gradient(90deg, #fffafa 0 25%, #eac4a9 26%); box-shadow: inset 0 0 0 3px #fff7ed; }
-.floor-plan-sink, .floor-plan-shower { background: #f9fbf5; border-color: #afbdad; box-shadow: inset 0 0 0 2px #e0e9db; }
-.floor-plan-table { border-radius: 8px; background: #d6a77e; }
-.floor-plan-rug { border: 2px solid #e4c398; background: repeating-linear-gradient(135deg, #ebcda5 0 4px, #f2d9b7 5px 10px); }
-.floor-plan-sofa { background: #83a18b; border-color: #728f7b; box-shadow: inset 0 0 0 3px #a4bca6; }
-.floor-plan-window { border-color: #7d9d9a; background: #c4ded9; }
-.floor-plan-item { z-index: 2; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid #a5b6a2; border-radius: 8px; background: #fffdf6; color: #294a38; white-space: nowrap; font-size: 12px; font-weight: 750; box-shadow: 0 2px 4px #67452c26; }
+.floor-plan-scroll { overflow-x: auto; border: 1px solid #e4dacd; border-radius: 17px; background: #faf6ef; }
+.floor-plan { position: relative; isolation: isolate; min-width: 710px; overflow: hidden; color: #59483b; }
+.floor-plan-image { display: block; width: 100%; height: auto; }
+.floor-plan-label, .floor-plan-item { position: absolute; transform: translate(-50%, -50%); }
+.floor-plan-label { padding: 2px 6px; border-radius: 6px; background: #fff9edeb; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.floor-plan-item { z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid #a5b6a2; border-radius: 8px; background: #fffdf6; color: #294a38; white-space: nowrap; font-size: 12px; font-weight: 750; box-shadow: 0 2px 4px #67452c26; }
 .floor-plan-item:hover { background: #eff5e9; border-color: #708f77; }
 .floor-plan-item svg { width: 15px; height: 15px; flex: none; }
 
@@ -524,4 +509,9 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 .property-manual-heading { display: flex; justify-content: space-between; align-items: start; gap: 10px 20px; flex-wrap: wrap; }
 .guest-language { display: flex; align-items: center; gap: 7px; color: var(--muted); font-weight: 650; }
 .guest-language select { min-height: 40px; padding: 5px 9px; border: 1px solid #bacaba; border-radius: 8px; background: white; color: var(--ink); font-size: 16px; }
-.property-manual:is(:lang(en), :lang(ja)) .floor-plan { min-width: 840px; }
+
+.floor-plan-settings { grid-column: 1 / -1; }
+.floor-plan-edit-actions { margin-top: 10px; }
+.floor-plan-editor { display: grid; gap: 8px; margin-top: 12px; }
+.floor-plan-editor-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.floor-plan-editor iframe { display: block; width: 100%; height: clamp(440px, 72dvh, 760px); border: 1px solid var(--line); border-radius: 8px; background: white; }

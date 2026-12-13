@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import floorPlanImage from '../assets/floor-plan/hyeritage.svg'
+import { floorPlanHeight, floorPlanStorageKey, floorPlanWidth, readFloorPlan } from '../data/floor-plan'
 import { useSearchParams } from 'react-router-dom'
 import type { ManualRoom } from './appliance-manual-data'
 import { guestLanguages, guestUi, translatedAppliances, translatedControls, translatedRooms } from './guest-manual-languages'
@@ -7,28 +9,20 @@ import type { GuestLanguage, GuestUi } from './guest-manual-languages'
 import { appliances } from './appliance-manual-data'
 import { Dialog } from './primitives'
 
-const spaces = [
-  { name: '주방', kind: 'kitchen', area: [0, 0, 28, 30] },
-  { name: '침실 3', kind: 'bedroom', area: [0, 30, 28, 20] },
-  { name: '거실', kind: 'living', area: [0, 50, 72, 50] },
-  { name: '침실 1', kind: 'bedroom', area: [72, 0, 28, 32] },
-  { name: '화장실 1', kind: 'bathroom', area: [82, 32, 18, 17] },
-  { name: '화장실 2', kind: 'bathroom', area: [82, 49, 18, 17] },
-  { name: '침실 2', kind: 'bedroom', area: [72, 66, 28, 34] },
+const roomLabels = [
+  { name: '주방', point: [227, 165] },
+  { name: '침실 3', point: [235, 472] },
+  { name: '거실', point: [128, 557] },
+  { name: '침실 1', point: [898, 258] },
+  { name: '화장실 1', point: [858, 369] },
+  { name: '화장실 2', point: [857, 529] },
+  { name: '침실 2', point: [945, 758] },
+  { name: '식사 공간', point: [499, 388] },
+  { name: '현관', point: [578, 813] },
 ] as const
 
-const furnishings = [
-  ['counter', 1, 1, 26, 9], ['counter', 1, 10, 7, 15], ['counter', 2, 31, 15, 6],
-  ['sink', 8, 2, 11, 5], ['bed', 4, 40, 16, 8], ['table', 42, 12, 18, 12],
-  ['rug', 17, 61, 37, 32], ['sofa', 24, 62, 24, 7], ['sofa', 44, 65, 7, 17],
-  ['table', 27, 75, 13, 9], ['counter', 3, 65, 5, 18],
-  ['bed', 79, 12, 18, 15], ['bed', 79, 77, 18, 15],
-  ['shower', 91, 33, 8, 7], ['sink', 83, 45, 7, 3], ['shower', 91, 50, 8, 7], ['sink', 83, 62, 7, 3],
-  ['window', 7, 49, 15, 1], ['window', 9, 98, 18, 1], ['window', 81, 98, 14, 1],
-] as const
-
-function areaStyle([left, top, width, height]: readonly number[]): CSSProperties {
-  return { left: left + '%', top: top + '%', width: width + '%', height: height + '%' }
+function planPosition([x, y]: readonly [number, number]): CSSProperties {
+  return { left: (x / floorPlanWidth * 100) + '%', top: (y / floorPlanHeight * 100) + '%' }
 }
 
 type Appliance = typeof appliances[number]
@@ -97,6 +91,16 @@ function ApplianceVisual({ visual, language, ui }: { visual: Appliance['visual']
 
 export function PropertyManualPage() {
   const [params, setParams] = useSearchParams()
+  const [floorPlan, setFloorPlan] = useState(readFloorPlan)
+
+  useEffect(() => {
+    function refreshFloorPlan(event: StorageEvent) {
+      if (event.key === floorPlanStorageKey || event.key === null) setFloorPlan(readFloorPlan())
+    }
+
+    window.addEventListener('storage', refreshFloorPlan)
+    return () => window.removeEventListener('storage', refreshFloorPlan)
+  }, [])
   const [savedLanguage, setSavedLanguage] = useState(() => resolveGuestLanguage(window.localStorage.getItem(languageStorageKey)))
   const [selectedId, setSelectedId] = useState<Appliance['id']>()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -134,16 +138,12 @@ export function PropertyManualPage() {
     </div>
     <div className="floor-plan-scroll" tabIndex={0} role="region" aria-label={ui.floor}>
       <div className="floor-plan">
-        {spaces.map(({ name, kind, area }) => <div key={name} className={'floor-plan-space floor-plan-' + kind} style={areaStyle(area)}>
-          <span>{roomName(name)}</span>
-        </div>)}
-        <div aria-hidden="true">
-          {furnishings.map(([kind, ...area]) => <span key={area.join(',')} className={'floor-plan-furniture floor-plan-' + kind} style={areaStyle(area)}/>)}
-        </div>
-        <span className="floor-plan-dining">{roomName('식사 공간')}</span>
-        <span className="floor-plan-entry">{roomName('현관')}</span>
+        <img className="floor-plan-image" src={floorPlan?.image ?? floorPlanImage} width={floorPlanWidth} height={floorPlanHeight} alt=""/>
+        {roomLabels.map(({ name, point }) => <span key={name} className="floor-plan-label" style={planPosition(point)}>
+          {roomName(name)}
+        </span>)}
         {localizedAppliances.map(item => <button key={item.id} className="floor-plan-item" type="button"
-          style={{ left: item.point[0] + '%', top: item.point[1] + '%' }}
+          style={planPosition(item.point)}
           aria-label={ui.guideButton(item.name.toLowerCase().includes(item.mapLabel.toLowerCase()) ? item.name : item.mapLabel)}
           aria-haspopup="dialog" onClick={event => {
             trigger.current = event.currentTarget

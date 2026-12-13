@@ -6,6 +6,7 @@ import type { Command } from '../data/repository'
 import { addDays, dayOf, dayLabel } from '../domain/dates'
 import type { Workspace } from '../domain/types'
 import { Button, Card, Field, TimeField } from './primitives'
+import { FloorPlanSettings } from './floor-plan-editor'
 
 export function SettingsPage({ data, run, now }: {
   data: Workspace; run: (command: Command) => Promise<void>; now: string
@@ -90,6 +91,7 @@ export function SettingsPage({ data, run, now }: {
           <Button size="sm" variant="outline" onClick={() => void save({ type: 'classifyReservation', id: row.id, state: 'blocked' }, '예약 불가로 분류했습니다.')}>예약 불가로 분류</Button></div>
       </article>)}
     </Card>}
+    <FloorPlanSettings/>
     <Card><h2>데모 작업공간</h2><p className="muted">예시와 빈 작업공간은 같은 브라우저에서도 별도로 저장합니다.</p>
       <Button variant="outline" size="sm" asChild><a href={otherDemo ? './' + (window.location.pathname.split('/').at(-1) || '') + '#/' : '?demo=empty#/'} target="_blank" rel="noreferrer">{otherDemo ? '샘플 데모 열기' : '빈 데모 열기'}</a></Button>
     </Card>
