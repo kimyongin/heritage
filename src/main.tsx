@@ -15,14 +15,14 @@ import './style.css'
 const SettingsPage = lazy(() => import('./ui/settings').then(module => ({ default: module.SettingsPage })))
 const MetricsPage = lazy(() => import('./ui/metrics').then(module => ({ default: module.MetricsPage })))
 const ExpensesPage = lazy(() => import('./ui/expenses').then(module => ({ default: module.ExpensesPage })))
-const GuidePage = lazy(() => import('./ui/guide').then(module => ({ default: module.GuidePage })))
+const HelpPage = lazy(() => import('./ui/help').then(module => ({ default: module.HelpPage })))
 
 const menu = [
   { path: '/', label: '달력', icon: CalendarDays },
   { path: '/expenses', label: '지출', icon: ReceiptText },
   { path: '/metrics', label: '지표', icon: BarChart3 },
   { path: '/settings', label: '설정', icon: Settings },
-  { path: '/guide', label: '가이드', icon: BookOpen },
+  { path: '/guide', label: '설명', icon: BookOpen },
 ]
 
 function App({ repository }: { repository: HeritageRepository }) {
@@ -32,7 +32,7 @@ function App({ repository }: { repository: HeritageRepository }) {
   const [now, setNow] = useState(seoulMoment)
   const location = useLocation()
   const navigate = useNavigate()
-  const active = menu.find(item => item.path === location.pathname) ?? menu[0]
+  const active = menu.find(item => item.path === location.pathname || item.path === '/guide' && location.pathname.startsWith('/guide/')) ?? menu[0]
 
   useEffect(() => {
     let mounted = true
@@ -65,18 +65,18 @@ function App({ repository }: { repository: HeritageRepository }) {
       <NavLink to="/" className="brand"><span className="brand-icon"><Sprout size={23}/></span>
         <span><strong>Hyeritage</strong><small>혜리티지 운영 관리</small></span></NavLink>
       <nav aria-label="주 메뉴">
-        {menu.map(({ path, label, icon: Icon }) => <NavLink to={path} end key={path}>
+        {menu.map(({ path, label, icon: Icon }) => <NavLink to={path} end={path !== '/guide'} key={path}>
           <Icon size={18}/><span>{label}</span></NavLink>)}
       </nav>
       <div className="storage-note"><Database size={16}/><span>이 브라우저에 저장</span></div>
     </aside>
     <main className={isCalendar ? 'main main-calendar' : 'main'}>
       {isCalendar ? <h1 className="sr-only">달력</h1> :
-        <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{isGuide ? '개발자 가이드' : active.label}</h1></div>
+        <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{active.label}</h1></div>
           <span className="demo-badge">로컬 데모</span></header>}
       {error && !isGuide && <p role="alert" className="inline-info warning">{error}</p>}
       {!data && !error && !isGuide && <p className="muted" role="status">운영 기록을 불러오는 중입니다.</p>}
-      <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{isGuide ? <GuidePage/> :
+      <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{isGuide ? <HelpPage/> :
         data && (active.path === '/metrics' ? <MetricsPage data={data} now={now} edit={setEditor}/> :
         active.path === '/expenses' ? <ExpensesPage data={data} now={now} edit={setEditor}/> :
         active.path === '/settings' ? <SettingsPage data={data} now={now} run={run}/> :

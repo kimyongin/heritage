@@ -426,3 +426,80 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 @media (max-width: 360px) {
   .sidebar nav a svg { display: none; }
 }
+
+.help-page { display: grid; gap: 20px; }
+.help-nav { display: flex; gap: 4px; width: fit-content; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.help-nav a { padding: 6px 15px; border-radius: 7px; color: var(--muted); text-decoration: none; font-weight: 650; }
+.help-nav a[aria-current="page"] { background: var(--pale); color: var(--forest); }
+.host-guide-steps { margin: 0; padding-left: 1.5em; display: grid; gap: 12px; list-style: decimal; }
+.host-guide-steps p { color: var(--muted); }
+.property-manual { display: grid; gap: 10px; max-width: 1020px; }
+.property-manual h2 { font-size: 21px; margin-bottom: 3px; }
+.floor-plan-hint { display: none; margin-top: 3px; }
+.floor-plan-scroll { overflow-x: auto; border-radius: 17px; }
+.floor-plan { position: relative; isolation: isolate; min-width: 760px; aspect-ratio: 1.5; overflow: hidden; border: 4px solid #ae8d72; border-radius: 17px; color: #644833; background: repeating-linear-gradient(0deg, #fff8ec 0 24px, #f9eddb 25px); }
+.floor-plan-space, .floor-plan-furniture, .floor-plan-item, .floor-plan-dining, .floor-plan-entry { position: absolute; }
+.floor-plan-space { border: 2px solid #bf9e80; border-radius: 5px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / 42%); }
+.floor-plan-space span, .floor-plan-dining, .floor-plan-entry { z-index: 1; padding: 2px 6px; color: #593f2e; background: #fff7e8; border-radius: 7px; font-size: 13px; font-weight: 700; }
+.floor-plan-space span { position: absolute; left: 7px; bottom: 5px; }
+.floor-plan-bathroom span { bottom: auto; top: 6px; font-size: 12px; }
+.floor-plan-kitchen { background: #f7e8c9; }
+.floor-plan-bedroom { background: #f6e3d8; }
+.floor-plan-living { background: #f6e9d7; }
+.floor-plan-bathroom { background: #e6eee0; }
+.floor-plan-dining { top: 27%; left: 46%; }
+.floor-plan-entry { bottom: 2%; left: 56%; }
+.floor-plan-furniture { border: 1px solid #bb9c82; border-radius: 5px; background: #dfb992; }
+.floor-plan-bed { background: linear-gradient(90deg, #fffafa 0 25%, #eac4a9 26%); box-shadow: inset 0 0 0 3px #fff7ed; }
+.floor-plan-sink, .floor-plan-shower { background: #f9fbf5; border-color: #afbdad; box-shadow: inset 0 0 0 2px #e0e9db; }
+.floor-plan-table { border-radius: 8px; background: #d6a77e; }
+.floor-plan-rug { border: 2px solid #e4c398; background: repeating-linear-gradient(135deg, #ebcda5 0 4px, #f2d9b7 5px 10px); }
+.floor-plan-sofa { background: #83a18b; border-color: #728f7b; box-shadow: inset 0 0 0 3px #a4bca6; }
+.floor-plan-window { border-color: #7d9d9a; background: #c4ded9; }
+.floor-plan-item { z-index: 2; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid #a5b6a2; border-radius: 8px; background: #fffdf6; color: #294a38; white-space: nowrap; font-size: 12px; font-weight: 750; box-shadow: 0 2px 4px #67452c26; }
+.floor-plan-item:hover { background: #eff5e9; border-color: #708f77; }
+.floor-plan-item svg { width: 15px; height: 15px; flex: none; }
+
+.appliance-manual { display: grid; gap: 17px; overflow-wrap: anywhere; word-break: keep-all; }
+.appliance-manual h3 { margin-bottom: 6px; font-size: 15px; color: var(--forest); }
+.appliance-visual { margin: 0; padding: 12px; border: 1px solid #eee0ca; border-radius: 12px; background: #fff9ef; }
+.appliance-visual figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 8px; }
+.appliance-visual figcaption strong { font-size: 15px; }
+.appliance-visual figcaption span, .appliance-hint { color: #645841; font-size: 12px; }
+.appliance-diagram { display: grid; place-items: center; margin: 10px 0; }
+.appliance-diagram-device { max-width: 100%; border: 1px solid #ccc4b5; background: linear-gradient(145deg, #fff 10%, #f3eee4 95%); box-shadow: inset 0 -2px 1px #d9cfbe, 0 4px 7px #492d1819; color: #353b31; padding: 9px; }
+.appliance-diagram-panel { width: 218px; border-radius: 13px; }
+.appliance-diagram-remote { width: 132px; border-radius: 19px; padding: 9px 8px 13px; background: linear-gradient(135deg, #394744, #252f2e); color: white; border-color: #242e2a; box-shadow: inset 0 -2px 1px #151d1b, 0 4px 8px #1c302042; }
+.appliance-diagram-switch { width: 205px; border-radius: 24px; }
+.appliance-diagram-display { text-align: center; padding: 4px; min-height: 27px; background: #e0ebdc; color: #314737; border: 1px solid #aebda9; border-radius: 6px; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.appliance-diagram-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.appliance-diagram-remote .appliance-diagram-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.appliance-diagram-keys > span { padding: 3px 5px; border: 1px solid #cfcbbc; border-radius: 6px; background: #fffdf8; color: #413d34; text-align: center; font: 650 11px/1.4 system-ui, sans-serif; }
+.appliance-diagram-remote .appliance-diagram-keys > span { padding-inline: 1px; }
+.appliance-diagram-keys > .appliance-diagram-highlight { color: #243d2c; background: #e2efce; border-color: #78945a; box-shadow: inset 0 0 0 1px #a4be80; }
+.appliance-photo-pair { margin-block: 8px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 8px; }
+.appliance-photo-pair img { display: block; width: 100%; height: auto; border-radius: 7px; background: white; }
+.appliance-photo-pair p { margin-top: 4px; font-size: 11px; color: #645841; }
+.appliance-sources { display: flex; gap: 5px 12px; flex-wrap: wrap; color: var(--forest); font-size: 12px; }
+.appliance-sources a { text-decoration: underline; text-underline-offset: 2px; }
+.manual-steps { list-style: decimal; margin: 0; padding-left: 1.5em; }
+.manual-steps li + li { margin-top: 4px; }
+.manual-steps li::marker { color: var(--forest); font-weight: 700; }
+.manual-note { margin-top: 8px; border-radius: 8px; background: #fff5e2; color: #5b4827; padding: 7px 9px; font-size: 12px; }
+.appliance-manual details { border-top: 1px solid var(--line); }
+.appliance-manual summary { padding: 8px 0; cursor: pointer; font-weight: 650; }
+.appliance-manual details p { padding: 0 0 8px 14px; color: var(--muted); }
+
+@media (max-width: 1000px) {
+  .floor-plan-hint { display: block; }
+}
+
+.appliance-annotated-photo { position: relative; width: min(100%, 222px); margin: 8px auto; }
+.appliance-annotated-photo img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.appliance-annotated-photo span { position: absolute; transform: translate(-100%, -50%); display: flex; align-items: center; gap: 4px; color: #294a38; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.appliance-annotated-photo span::after { content: ""; width: 25px; height: 2px; background: #6b8d56; }
+
+.property-manual-heading { display: flex; justify-content: space-between; align-items: start; gap: 10px 20px; flex-wrap: wrap; }
+.guest-language { display: flex; align-items: center; gap: 7px; color: var(--muted); font-weight: 650; }
+.guest-language select { min-height: 40px; padding: 5px 9px; border: 1px solid #bacaba; border-radius: 8px; background: white; color: var(--ink); font-size: 16px; }
+.property-manual:is(:lang(en), :lang(ja)) .floor-plan { min-width: 840px; }

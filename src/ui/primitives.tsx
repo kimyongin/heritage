@@ -21,22 +21,22 @@ export function Button({ variant, size, className, asChild, ...props }: Componen
   return <Component type="button" className={cn(styles({ variant, size }), className)} {...props} />
 }
 
-export function Dialog({ title, description, icon: Icon, onClose, onCloseAutoFocus, children }: {
+export function Dialog({ title, description, icon: Icon, lang, closeLabel = '닫기', onClose, onCloseAutoFocus, children }: {
   title: string; description?: string; icon?: LucideIcon; onClose: () => void
-  onCloseAutoFocus?: (event: Event) => void; children: ReactNode
+  lang?: string; closeLabel?: string; onCloseAutoFocus?: (event: Event) => void; children: ReactNode
 }) {
   const descriptionId = useId()
   return <DialogPrimitive.Root open onOpenChange={open => { if (!open) onClose() }}>
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="dialog-overlay" />
-      <DialogPrimitive.Content className="dialog-content" aria-describedby={description ? descriptionId : undefined} onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogPrimitive.Content lang={lang} className="dialog-content" aria-describedby={description ? descriptionId : undefined} onCloseAutoFocus={onCloseAutoFocus}>
         <header className="dialog-header">
           {Icon && <span className="dialog-header-icon"><Icon size={22} aria-hidden="true"/></span>}
           <div className="dialog-heading">
             <DialogPrimitive.Title className="dialog-title">{title}</DialogPrimitive.Title>
             {description && <DialogPrimitive.Description id={descriptionId} className="dialog-description">{description}</DialogPrimitive.Description>}
           </div>
-          <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="dialog-close" aria-label="닫기"><X size={19} aria-hidden="true"/></Button></DialogPrimitive.Close>
+          <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="dialog-close" aria-label={closeLabel}><X size={19} aria-hidden="true"/></Button></DialogPrimitive.Close>
         </header>
         <div className="dialog-body">{children}</div>
       </DialogPrimitive.Content>
