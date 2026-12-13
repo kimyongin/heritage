@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, CalendarDays, Database, ReceiptText, Settings, Sprout } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarDays, Database, ReceiptText, Settings, Sprout } from 'lucide-react'
 import { BrowserRepository } from './data/local'
 import { demoWorkspace, emptyWorkspace } from './data/demo'
 import type { HeritageRepository, Command } from './data/repository'
@@ -15,12 +15,14 @@ import './style.css'
 const SettingsPage = lazy(() => import('./ui/settings').then(module => ({ default: module.SettingsPage })))
 const MetricsPage = lazy(() => import('./ui/metrics').then(module => ({ default: module.MetricsPage })))
 const ExpensesPage = lazy(() => import('./ui/expenses').then(module => ({ default: module.ExpensesPage })))
+const GuidePage = lazy(() => import('./ui/guide').then(module => ({ default: module.GuidePage })))
 
 const menu = [
   { path: '/', label: '달력', icon: CalendarDays },
   { path: '/expenses', label: '지출', icon: ReceiptText },
   { path: '/metrics', label: '지표', icon: BarChart3 },
   { path: '/settings', label: '설정', icon: Settings },
+  { path: '/guide', label: '가이드', icon: BookOpen },
 ]
 
 function App({ repository }: { repository: HeritageRepository }) {
@@ -57,6 +59,7 @@ function App({ repository }: { repository: HeritageRepository }) {
   }
 
   const isCalendar = active.path === '/'
+  const isGuide = active.path === '/guide'
   return <div className={isCalendar ? 'shell shell-calendar' : 'shell'}>
     <aside className="sidebar">
       <NavLink to="/" className="brand"><span className="brand-icon"><Sprout size={23}/></span>
@@ -69,11 +72,12 @@ function App({ repository }: { repository: HeritageRepository }) {
     </aside>
     <main className={isCalendar ? 'main main-calendar' : 'main'}>
       {isCalendar ? <h1 className="sr-only">달력</h1> :
-        <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{active.label}</h1></div>
+        <header className="top"><div><p className="eyebrow">{data?.settings.propertyName ?? '혜리티지'}</p><h1>{isGuide ? '개발자 가이드' : active.label}</h1></div>
           <span className="demo-badge">로컬 데모</span></header>}
-      {error && <p role="alert" className="inline-info warning">{error}</p>}
-      {!data && !error && <p className="muted" role="status">운영 기록을 불러오는 중입니다.</p>}
-      <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{data && (active.path === '/metrics' ? <MetricsPage data={data} now={now} edit={setEditor}/> :
+      {error && !isGuide && <p role="alert" className="inline-info warning">{error}</p>}
+      {!data && !error && !isGuide && <p className="muted" role="status">운영 기록을 불러오는 중입니다.</p>}
+      <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중입니다.</p>}>{isGuide ? <GuidePage/> :
+        data && (active.path === '/metrics' ? <MetricsPage data={data} now={now} edit={setEditor}/> :
         active.path === '/expenses' ? <ExpensesPage data={data} now={now} edit={setEditor}/> :
         active.path === '/settings' ? <SettingsPage data={data} now={now} run={run}/> :
         <CalendarPage data={data} now={now} edit={setEditor}/>)}</Suspense>
