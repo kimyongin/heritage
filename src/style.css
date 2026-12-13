@@ -515,3 +515,32 @@ button.stay-segment:focus-visible { outline-offset: -2px; }
 .floor-plan-editor { display: grid; gap: 8px; margin-top: 12px; }
 .floor-plan-editor-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .floor-plan-editor iframe { display: block; width: 100%; height: clamp(440px, 72dvh, 760px); border: 1px solid var(--line); border-radius: 8px; background: white; }
+
+.floor-plan-history { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.floor-plan-history ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.floor-plan-history li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; }
+.floor-plan-history li + li { border-top: 1px solid var(--line); }
+.floor-plan-history li > div { min-width: 0; overflow-wrap: anywhere; }
+.floor-plan-history li > button { flex: none; }
+.floor-plan-history time, .floor-plan-history small { display: block; color: var(--muted); font-size: 12px; }
+.floor-plan-current { display: inline-block; margin-inline-start: 7px; padding: 1px 6px; border-radius: 5px; background: var(--pale); color: var(--forest); font-size: 11px; font-weight: 700; }
+.floor-plan-history-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.floor-plan-restore { display: grid; gap: 8px; margin-top: 12px; }
+.floor-plan-restore .button { justify-self: end; }
+
+.guest-guide-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guest-guide-form { display: grid; gap: 12px; margin-top: 12px; }
+.guest-guide-form h4 { margin: 0; font-size: 17px; }
+.guide-placement-copy p { margin-top: 3px; }
+.guide-position-target { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.guide-position-target:focus-visible { outline-offset: -3px; }
+.guide-position-marker, .guide-position-dot { position: absolute; pointer-events: none; transform: translate(-50%, -50%); }
+.guide-position-marker { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: white; background: var(--forest); border: 2px solid white; box-shadow: 0 1px 4px #0004; }
+.guide-position-dot { width: 9px; height: 9px; border-radius: 50%; background: #4e705c; border: 1px solid white; }
+.guest-guide-faq-fields { min-width: 0; border: 1px solid var(--line); border-radius: 9px; padding: 10px; }
+.guest-guide-faq-fields legend { font-weight: 700; padding-inline: 3px; }
+.guest-guide-faq-row { display: grid; gap: 8px; margin-bottom: 10px; }
+.guest-guide-faq-row > button { justify-self: end; }
+.guest-guide-photo-thumb { max-width: 140px; max-height: 105px; object-fit: contain; border-radius: 6px; }
+.guest-guide-photo { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 9px; }
+.floor-plan-item span { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }

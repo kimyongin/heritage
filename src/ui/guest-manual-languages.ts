@@ -1,3 +1,4 @@
+import type { GuideLanguage } from '../domain/guest-guide'
 import type { ApplianceId, ManualRoom } from './appliance-manual-data'
 
 export const guestLanguages = {
@@ -5,9 +6,9 @@ export const guestLanguages = {
   'zh-CN': '简体中文',
   ja: '日本語',
   en: 'English',
-} as const
+} as const satisfies Record<GuideLanguage, string>
 
-export type GuestLanguage = keyof typeof guestLanguages
+export type GuestLanguage = GuideLanguage
 
 export interface GuestUi {
   language: string
@@ -25,32 +26,37 @@ export interface GuestUi {
   lgManual: string
   touchAlt: string
   touchCaption: string
+  originalLanguage: (language: GuestLanguage) => string
 }
 
 export const guestUi: Record<GuestLanguage, GuestUi> = {
   ko: {
-    language: '언어', title: '숙소 매뉴얼', intro: '예시 평면도에서 가전을 선택하면 조작부와 사용법을 볼 수 있습니다.',
+    originalLanguage: language => '원문 · ' + guestLanguages[language],
+    language: '언어', title: '숙소 매뉴얼', intro: '평면도에서 안내 버튼을 누르면 가전과 가구의 사용법을 볼 수 있습니다.',
     scroll: '좁은 화면에서는 평면도를 좌우로 밀어 보세요.', floor: '숙소 예시 평면도',
     guideButton: name => name + ' 사용 설명서', basics: '기본 설명', faq: 'FAQ', close: '닫기',
     sample: '버튼 배치 예시', lgSample: '예시 모델 · LG전자 공식 자료', lgProduct: 'LG 제품 정보', lgManual: 'LG 공식 설명서',
     touchAlt: '시작/선택 버튼의 중앙을 손가락 면으로 누르는 터치 방법', touchCaption: '시작/선택 버튼의 가운데를 터치하세요.',
   },
   'zh-CN': {
-    language: '语言', title: '住宿指南', intro: '在示意平面图上选择电器，即可查看操作面板和使用说明。',
+    originalLanguage: language => '原文 · ' + guestLanguages[language],
+    language: '语言', title: '住宿指南', intro: '点击平面图上的按钮，即可查看电器和家具的使用说明。',
     scroll: '在较窄的屏幕上可左右滑动查看平面图。', floor: '住宿平面示意图',
     guideButton: name => name + '使用说明', basics: '基本用法', faq: '常见问题', close: '关闭',
     sample: '按键布局示意', lgSample: '示例型号 · LG 官方资料', lgProduct: 'LG 产品信息（韩语）', lgManual: 'LG 官方说明书（韩语）',
     touchAlt: '用指腹触按开始／选择键中央的示意图', touchCaption: '请用指腹触按「시작/선택」（开始／选择）键的中央。',
   },
   ja: {
-    language: '言語', title: '宿泊ガイド', intro: '間取り図で家電を選ぶと、操作パネルと使い方を確認できます。',
+    originalLanguage: language => '原文 · ' + guestLanguages[language],
+    language: '言語', title: '宿泊ガイド', intro: '間取り図のボタンを押すと、家電や家具の使い方を確認できます。',
     scroll: '画面が狭い場合は、左右にスワイプして間取り図をご覧ください。', floor: '宿泊施設の間取り図（例）',
     guideButton: name => name + 'の使い方', basics: '基本の使い方', faq: 'よくある質問', close: '閉じる',
     sample: 'ボタン配置の例', lgSample: '機種の例 · LG公式資料', lgProduct: 'LG製品情報（韓国語）', lgManual: 'LG公式取扱説明書（韓国語）',
     touchAlt: '指の腹でスタート／選択ボタンの中央に触れる図', touchCaption: '「시작/선택」（スタート／選択）ボタンの中央に指の腹で触れてください。',
   },
   en: {
-    language: 'Language', title: 'Guest manual', intro: 'Select an appliance on the sample floor plan to see its controls and how to use it.',
+    originalLanguage: language => 'Original language · ' + guestLanguages[language],
+    language: 'Language', title: 'Guest manual', intro: 'Select a button on the floor plan to see how to use an appliance or piece of furniture.',
     scroll: 'Swipe sideways to explore the floor plan on smaller screens.', floor: 'Sample floor plan',
     guideButton: name => 'How to use the ' + name, basics: 'How to use it', faq: 'FAQ', close: 'Close',
     sample: 'Sample button layout', lgSample: 'Sample model · Official LG materials', lgProduct: 'LG product information (Korean)', lgManual: 'Official LG manual (Korean)',
